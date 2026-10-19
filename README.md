@@ -42,6 +42,8 @@ These apply on every step. They keep the comparison in the proposal valid.
 
 - [ ] Download UC Merced, drop odd-sized images, write a stratified split, and build the 4× bicubic pairs.
 
+The download and split are in [`dataset`](dataset/README.md).
+
 UC Merced is a public-domain land-use set: 2,100 RGB images, 100 in each of 21 classes, at 0.3 m resolution (Yang and Newsam, 2010). Download it with TensorFlow Datasets (`uc_merced`), the Hugging Face copy `blanchon/UC_Merced`, or the [original release](http://weegee.vision.ucmerced.edu/datasets/landuse.html).
 
 Guidelines:
