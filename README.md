@@ -1,6 +1,6 @@
 # Conditional Diffusion Upscaling of Aerial and Satellite Imagery
 
-MSML 612 class project. Team: Sawyer Byrd, Taner, Jude.
+MSML 612 class project. Team: Sawyer Byrd, Taner Bulbul, Jude.
 
 We train an [SR3](https://arxiv.org/abs/2104.07636)-style diffusion upscaler on overhead imagery. The low-resolution image is concatenated with the noisy high-resolution candidate, and a U-Net predicts the noise. On labeled aerial data the land-use class is embedded beside the timestep. Phase 1 (UC Merced, synthetic 4×) is the work we are committing to. Phase 2 (a WorldStrat subset with real Sentinel-2 inputs) starts only if those samples are stable.
 
