@@ -18,3 +18,54 @@ python prepare_ucmerced.py
 5. Writes `split.json` in this folder. Paths in that file are relative to `ucmerced/UCMerced_LandUse/Images`.
 
 `ucmerced/` is local image data and is gitignored. `split.json` is the split the rest of the project uses, so that file should be committed. Running the script again skips the download when the zip fingerprint matches.
+
+## Step 2: bicubic and SRCNN baselines
+
+Install the Step 2 dependencies in the Python environment used for this project:
+
+```
+pip install -r requirements-step2.txt
+```
+
+From this folder, score bicubic interpolation on the saved validation split:
+
+```
+python evaluate_bicubic_srcnn.py --method bicubic
+```
+
+Train the three-layer RGB SRCNN on the saved training split. The checkpoint with
+the highest mean validation PSNR is saved; validation images are used only for
+checkpoint selection, not gradient updates.
+
+```
+python train_srcnn.py
+```
+
+Then score the selected checkpoint on that same validation split:
+
+```
+python evaluate_bicubic_srcnn.py --method srcnn
+```
+
+Training defaults to 50 epochs, batch size 8, Adam at learning rate 0.001,
+seed 612, and an automatically selected CUDA device when available (otherwise
+CPU). Override these with `--epochs`, `--batch-size`, `--learning-rate`,
+`--seed`, and `--device`. Run `python train_srcnn.py --help` and
+`python evaluate_bicubic_srcnn.py --help` for all options.
+
+Both evaluation commands write a JSON summary and per-image CSV under
+`results/step2/`. The JSON records the fixed split, resize method, value range,
+and library versions. Model checkpoints are stored under `checkpoints/`, which
+is gitignored because they can be large. `metrics.py` contains the shared RGB
+PSNR/SSIM implementation for reuse by later evaluation code.
+
+After bicubic scoring, SRCNN training, and SRCNN scoring have completed, create
+graphs with:
+
+```
+python plot_step2_results.py
+```
+
+This saves `validation_metric_comparison.png` (per-image PSNR/SSIM distributions
+for bicubic versus SRCNN) and `srcnn_training_curves.png` (validation PSNR/SSIM
+over training epochs) in `results/step2/`.

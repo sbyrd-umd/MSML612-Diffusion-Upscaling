@@ -62,6 +62,8 @@ Guidelines:
 
 The SRCNN baseline is the three-layer network from Dong et al. (2016), trained on the pairs from Step 1. WorldStrat uses that architecture, so a later satellite comparison stays direct.
 
+The training and scoring commands are in [`dataset/README.md`](dataset/README.md).
+
 Guidelines:
 
 - Upscale the validation inputs with bicubic interpolation and record PSNR and SSIM against the true 256×256 images.
