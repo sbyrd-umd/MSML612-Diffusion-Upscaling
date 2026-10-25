@@ -1,3 +1,6 @@
+# MSML612
+# Author: Sawyer Byrd
+# AI usage: Used GitHub Copilot to help with Python syntax and comments.
 """Download UC Merced and write a class-stratified split.
 
     pip install pillow
