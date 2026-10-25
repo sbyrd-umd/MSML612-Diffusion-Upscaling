@@ -1,4 +1,29 @@
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local environments
+.venv/
+venv/
+.env
+.env.*
+
+# Downloaded images and the UC Merced zip. split.json stays tracked.
 ucmerced/
-dataset/checkpoints/
+*.zip
+
+# Model weights. Metrics and plots under results/ stay tracked.
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+
+# Notebook and OS junk
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
