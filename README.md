@@ -40,7 +40,7 @@ These apply on every step. They keep the comparison in the proposal valid.
 
 ### Step 1 — Build the UC Merced pairs (Week 1)
 
-- [ ] Download UC Merced, drop odd-sized images, write a stratified split, and build the 4× bicubic pairs.
+- [x] Download UC Merced, drop odd-sized images, write a stratified split, and build the 4× bicubic pairs.
 
 The download and split are in [`dataset`](dataset/README.md).
 
@@ -58,7 +58,7 @@ Guidelines:
 
 ### Step 2 — Score bicubic and train SRCNN (Week 2)
 
-- [ ] Train the SRCNN baseline and score bicubic upsampling on the same validation split.
+- [x] Train the SRCNN baseline and score bicubic upsampling on the same validation split.
 
 The SRCNN baseline is the three-layer network from Dong et al. (2016), trained on the pairs from Step 1. WorldStrat uses that architecture, so a later satellite comparison stays direct.
 
