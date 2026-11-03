@@ -1,0 +1,17 @@
+{
+  "method": "sr3",
+  "split": "val",
+  "image_count": 311,
+  "sampling_steps": 200,
+  "checkpoint": "/content/drive/MyDrive/dataset/sr3_best.pt",
+  "metrics": {
+    "psnr": {
+      "mean": 13.61821382166055,
+      "std": 5.046081503242456
+    },
+    "ssim": {
+      "mean": 0.3891359362990814,
+      "std": 0.18527044822890265
+    }
+  }
+}
