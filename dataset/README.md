@@ -69,3 +69,21 @@ python plot_step2_results.py
 This saves `validation_metric_comparison.png` (per-image PSNR/SSIM distributions
 for bicubic versus SRCNN) and `srcnn_training_curves.png` (validation PSNR/SSIM
 over training epochs) in `results/step2/`.
+
+## Step 3: one batch with the land-use embedding
+
+From this folder, run one forward and backward pass on a UC Merced training
+batch with the class embedding on, then the same batch with the embedding
+removed:
+
+```
+python check_step3.py
+```
+
+The script exits with an error unless the loader shapes, the 21 classes, a
+finite loss, the embedding gradient, and one short DDIM sample match the Step 3
+done-when line in the project README. Why this check is the step, and why the
+earlier class-free scores were removed, is in
+[`../explainers/step3.md`](../explainers/step3.md).
+
+Training until the loss falls is Step 4. This check does not start that run.
