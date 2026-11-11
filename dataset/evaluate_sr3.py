@@ -1,7 +1,10 @@
 # Step 3
 # Score the trained SR3 model on a split (val by default) using the same
 # PSNR/SSIM code (metrics.py) as the bicubic and SRCNN evaluation.
-# Writes a JSON summary and a per-image CSV under results/step3/
+# Writes a JSON summary and a per-image CSV under results/step3/.
+# The JSON records the class embedding, the DDIM step count, the training
+# crop, and the score size. When the score size differs from the training
+# crop, the metrics are marked not comparable to the full-frame baselines.
 # Use --name sr3_noclass (and the no-class checkpoint) for the Step 6 model so files don't overwrite.
 
 import argparse
@@ -31,6 +34,9 @@ parser.add_argument("--seed", type=int, default=612)
 parser.add_argument("--device", default=None)
 args = parser.parse_args()
 
+if args.split_name == "test":
+    print("The test split is reserved for step 6.")
+
 # sampling uses random noise, so the seed makes the results repeatable
 torch.manual_seed(args.seed)
 device = torch.device(args.device or ("cuda" if torch.cuda.is_available() else "cpu"))
@@ -43,6 +49,23 @@ model.eval()
 
 dataset = UCMercedTriples(args.split, args.split_name)
 count = min(args.limit or len(dataset), len(dataset))
+if count == 0:
+    raise SystemExit(f"the {args.split_name} split has no images")
+if "crop" not in checkpoint:
+    raise SystemExit(
+        "checkpoint is missing crop; the training crop has to be stored "
+        "so a cropped run is not scored as a full frame"
+    )
+
+train_crop = int(checkpoint["crop"])
+# Images are square. This is the frame the metrics are computed on.
+score_size = int(dataset[0][2].shape[-1])
+comparable_to_full_frame_baselines = score_size == train_crop
+if not comparable_to_full_frame_baselines:
+    print(
+        f"Score size {score_size} differs from the training crop {train_crop}, "
+        "so these metrics are not comparable to the full-frame baselines."
+    )
 
 samples_dir = args.results_dir / f"{args.name}_samples"
 samples_dir.mkdir(parents=True, exist_ok=True)
@@ -89,8 +112,11 @@ payload = {
     "split": args.split_name,
     "image_count": len(rows),
     "class_embedding": checkpoint["use_class"],
-    "training_steps": checkpoint["steps"],
     "sampling_steps": args.ddim_steps,
+    "train_crop": train_crop,
+    "score_size": score_size,
+    "comparable_to_full_frame_baselines": comparable_to_full_frame_baselines,
+    "training_steps": checkpoint["steps"],
     "checkpoint": str(args.checkpoint.resolve()),
     "metrics": summary,
 }

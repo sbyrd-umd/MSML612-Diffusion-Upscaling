@@ -31,6 +31,19 @@ parser.add_argument("--seed", type=int, default=612)
 parser.add_argument("--device", default=None)
 args = parser.parse_args()
 
+
+def crop_pair(cond, target, crop):
+    """Crop the bicubic condition and the sharp target with the same window.
+
+    Validation loss has to use this training crop. A full 256 frame is a
+    different quantity and cannot be compared with the training loss.
+    """
+    top = random.randint(0, cond.shape[-2] - crop)
+    left = random.randint(0, cond.shape[-1] - crop)
+    window = (slice(None), slice(None), slice(top, top + crop), slice(left, left + crop))
+    return cond[window], target[window]
+
+
 random.seed(args.seed)
 torch.manual_seed(args.seed)
 device = torch.device(args.device or ("cuda" if torch.cuda.is_available() else "cpu"))
@@ -49,18 +62,20 @@ args.results_dir.mkdir(parents=True, exist_ok=True)
 history_path = args.results_dir / "sr3_training_history.json"
 best_val = float("inf")
 history = []
-print(f"Device: {device}; train: {len(train_data)}; val: {len(val_data)}; class embedding: {use_class}")
+print(
+    f"Device: {device}; train: {len(train_data)}; val: {len(val_data)}; "
+    f"class embedding: {use_class}; crop: {args.crop}"
+)
 
 for epoch in range(1, args.epochs + 1):
     model.train()
     train_sum = 0.0
     for lr_img, cond, target, label in train_loader:
         # same random crop from the bicubic and sharp images (much faster than 256x256)
-        y = random.randint(0, 256 - args.crop)
-        x = random.randint(0, 256 - args.crop)
+        cond, target = crop_pair(cond, target, args.crop)
         # rescale pixel values from [0, 1] to [-1, 1] for diffusion
-        cond = cond[:, :, y:y + args.crop, x:x + args.crop].to(device) * 2 - 1
-        target = target[:, :, y:y + args.crop, x:x + args.crop].to(device) * 2 - 1
+        cond = cond.to(device) * 2 - 1
+        target = target.to(device) * 2 - 1
         label = label.to(device)
         optimizer.zero_grad()
         loss = model.loss(cond, target, label)
@@ -72,7 +87,10 @@ for epoch in range(1, args.epochs + 1):
     val_sum = 0.0
     with torch.no_grad():
         for lr_img, cond, target, label in val_loader:
-            cond, target, label = cond.to(device) * 2 - 1, target.to(device) * 2 - 1, label.to(device)
+            cond, target = crop_pair(cond, target, args.crop)
+            cond = cond.to(device) * 2 - 1
+            target = target.to(device) * 2 - 1
+            label = label.to(device)
             val_sum += model.loss(cond, target, label).item() * cond.size(0)
 
     train_loss = train_sum / len(train_data)
@@ -87,10 +105,11 @@ for epoch in range(1, args.epochs + 1):
                 "model_state_dict": model.state_dict(),
                 "epoch": epoch,
                 "val_loss": val_loss,
+                "crop": args.crop,
+                "use_class": use_class,
+                "num_classes": num_classes,
                 "steps": args.steps,
                 "base": args.base,
-                "num_classes": num_classes,
-                "use_class": use_class,
                 "seed": args.seed,
             },
             args.checkpoint,
