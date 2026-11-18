@@ -75,7 +75,7 @@ Guidelines:
 
 ### Step 3 — Stand up the SR3 training loop (Week 3)
 
-- [ ] Adapt the public SR3 loop so it loads our pairs and accepts a land-use embedding.
+- [x] Adapt the public SR3 loop so it loads our pairs and accepts a land-use embedding.
 
 Start from the Janspiry (2021) training loop. Keep the forward noising process, the U-Net, concatenation of the upsampled low-resolution image, and the noise-prediction loss. Implement this in PyTorch.
 
@@ -91,7 +91,7 @@ Guidelines:
 
 ### Step 4 — Train the class-conditioned model (Week 3)
 
-- [ ] Train on UC Merced with the land-use embedding on.
+- [x] Train on UC Merced with the land-use embedding on.
 
 Guidelines:
 
@@ -104,7 +104,7 @@ Guidelines:
 
 ### Step 5 — Finish training and inspect samples (Week 4)
 
-- [ ] Continue training until validation samples are stable enough to score.
+- [x] Continue training until validation samples are stable enough to score.
 
 This week is the buffer. Use it for a longer run, or for a smaller crop if the U-Net does not fit in GPU memory.
 

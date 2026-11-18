@@ -87,3 +87,31 @@ earlier class-free scores were removed, is in
 [`../explainers/step3.md`](../explainers/step3.md).
 
 Training until the loss falls is Step 4. This check does not start that run.
+
+## Step 4: train the class-conditioned model
+
+From this folder, train with the land-use embedding on. `--epochs` is the total
+epoch to reach. The run saves `checkpoints/sr3_best.pt`, `checkpoints/sr3_last.pt`,
+and `results/step3/sr3_training_history.json`.
+
+```
+python train_sr3.py --epochs 30
+```
+
+## Step 5: continue, if needed, and inspect a few classes
+
+Continue from the latest epoch when the loss is still falling. This does not
+start over:
+
+```
+python train_sr3.py --resume checkpoints/sr3_last.pt --epochs 80
+```
+
+Then save one validation strip for runway, storagetanks, forest, agricultural,
+harbor, and parkinglot. The JSON records the checkpoint, seed, training steps,
+and DDIM step count. These 256 scores are not comparable to the full-frame
+bicubic and SRCNN numbers.
+
+```
+python evaluate_sr3.py --one-per-class --ddim-steps 50 --results-dir results/step5
+```
