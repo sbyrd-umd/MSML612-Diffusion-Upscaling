@@ -75,7 +75,7 @@ Guidelines:
 
 ### Step 3 — Stand up the SR3 training loop (Week 3)
 
-- [ ] Adapt the public SR3 loop so it loads our pairs and accepts a land-use embedding.
+- [x] Adapt the public SR3 loop so it loads our pairs and accepts a land-use embedding.
 
 Start from the Janspiry (2021) training loop. Keep the forward noising process, the U-Net, concatenation of the upsampled low-resolution image, and the noise-prediction loss. Implement this in PyTorch.
 
@@ -91,7 +91,7 @@ Guidelines:
 
 ### Step 4 — Train the class-conditioned model (Week 3)
 
-- [ ] Train on UC Merced with the land-use embedding on.
+- [x] Train on UC Merced with the land-use embedding on.
 
 Guidelines:
 
@@ -104,7 +104,7 @@ Guidelines:
 
 ### Step 5 — Finish training and inspect samples (Week 4)
 
-- [ ] Continue training until validation samples are stable enough to score.
+- [x] Continue training until validation samples are stable enough to score.
 
 This week is the buffer. Use it for a longer run, or for a smaller crop if the U-Net does not fit in GPU memory.
 
@@ -115,6 +115,12 @@ Guidelines:
 - Save the checkpoint you intend to score, the seed, and the DDIM step count. Step 6 uses one fixed sample per test image, so this choice should be written down before scoring starts.
 
 **Done when:** samples are stable enough to score, and the checkpoint plus sampling settings are recorded.
+
+Two checkpoints are recorded. Details are in [`dataset/README.md`](dataset/README.md).
+
+The scored run is `crop128-100`: 100 epochs, 128×128 crops, class embedding on, no flips or 90-degree rotations, from `train_sr3.py` on `tbulbul_branch_1`. Loss curve: `dataset/results/sr3/sr3_training_history.json`. One 50-step DDIM pass on all 311 validation images: `dataset/results/sr3/sr3_val_metrics.json` (19.49 dB PSNR, 0.542 SSIM). `dataset/results/compare/` is that pass next to the Step 2 baselines. Training crops were 128 and the score size was 256, so those PSNR and SSIM numbers are not on the same pixels as bicubic and SRCNN.
+
+The inspection run is `crop64-30`: 30 epochs, 64×64 crops, paired flips and 90-degree rotations, from `train_sr3.py` on `step4-step5`. Loss curve: `dataset/results/step3/sr3_training_history.json`. Six class strips: `dataset/results/step5/`.
 
 ### Step 6 — Phase 1 evaluation (Week 5)
 

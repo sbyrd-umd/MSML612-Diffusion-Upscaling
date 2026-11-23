@@ -87,3 +87,50 @@ earlier class-free scores were removed, is in
 [`../explainers/step3.md`](../explainers/step3.md).
 
 Training until the loss falls is Step 4. This check does not start that run.
+
+## Step 4 and Step 5: two recorded runs
+
+The repo has two class-conditioned checkpoints. They use different crops and
+different trainers, so the loss curves are separate files.
+
+### crop128-100 — the scored run
+
+100 epochs, 128×128 crops, class embedding on, no flips or 90-degree rotations.
+Trained with `train_sr3.py` on `tbulbul_branch_1`. Checkpoint `sr3_crop128.pt`.
+The label is `results/sr3/sr3_run.json`.
+
+`results/sr3/sr3_training_history.json` is the loss curve. Training loss went
+from 0.145 at epoch 1 to 0.018 at epoch 100. Validation loss ended at 0.011.
+
+`results/sr3/sr3_val_metrics.json` is one 50-step DDIM pass on all 311
+validation images: 19.49 dB PSNR and 0.542 SSIM. `results/compare/` places that
+pass next to the Step 2 bicubic and SRCNN tables. The same checkpoint scored
+again, in the source zip and not as its own table here, averaged 19.19 dB and
+0.503 SSIM. Training used 128 crops and scoring used full 256 frames, so
+`comparable_to_full_frame_baselines` is false. In these files `training_steps`
+is the diffusion schedule length, 200, not the epoch count.
+
+### crop64-30 — the inspection run
+
+30 epochs, 64×64 crops, class embedding on, with paired flips and 90-degree
+rotations. Trained with `train_sr3.py` on `step4-step5`. Checkpoint
+`checkpoints/sr3_best.pt`. The label is `results/step3/sr3_run.json`.
+
+```
+python train_sr3.py --epochs 30
+```
+
+That command saves `checkpoints/sr3_best.pt`, `checkpoints/sr3_last.pt`, and
+`results/step3/sr3_training_history.json`. To continue it:
+
+```
+python train_sr3.py --resume checkpoints/sr3_last.pt --epochs 80
+```
+
+`results/step5/` is one validation strip for runway, storagetanks, forest,
+agricultural, harbor, and parkinglot from this checkpoint. Mean PSNR on those
+six images is 16.4 dB. Those strips are not the 311-image comparison.
+
+```
+python evaluate_sr3.py --one-per-class --ddim-steps 50 --results-dir results/step5
+```

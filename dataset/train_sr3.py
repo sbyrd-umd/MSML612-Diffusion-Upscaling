@@ -1,8 +1,11 @@
-# MSML 612 - Step 3
+# MSML 612 - Steps 3 and 4
 # Train the SR3 diffusion model on the fixed train split in split.json.
 # Each batch is (lr 64x64, bicubic condition 256x256, sharp target 256x256, class index).
-# Saves the checkpoint with the lowest validation loss to checkpoints/sr3_best.pt
-# and the per-epoch losses to results/step3/sr3_training_history.json.
+# Training crops are flipped and rotated by 90 degrees with the condition and target
+# together. Validation crops are not augmented.
+# Saves the lowest validation loss to checkpoints/sr3_best.pt, the latest epoch to
+# checkpoints/sr3_last.pt, and the per-epoch losses to results/step3/sr3_training_history.json.
+# --resume continues the epoch count from a checkpoint. --epochs is the total epoch to reach.
 # Use --no-class to train the model without the land-use embedding (Step 6).
 import argparse
 import json
@@ -29,6 +32,7 @@ parser.add_argument("--crop", type=int, default=64)  # training crop size in pix
 parser.add_argument("--no-class", action="store_true")  # turn the class embedding off
 parser.add_argument("--seed", type=int, default=612)
 parser.add_argument("--device", default=None)
+parser.add_argument("--resume", type=Path, default=None, help="checkpoint to continue from")
 args = parser.parse_args()
 
 
@@ -42,6 +46,18 @@ def crop_pair(cond, target, crop):
     left = random.randint(0, cond.shape[-1] - crop)
     window = (slice(None), slice(None), slice(top, top + crop), slice(left, left + crop))
     return cond[window], target[window]
+
+
+def augment_pair(cond, target):
+    """Flip and rotate the condition and the target by the same amount."""
+    if random.random() < 0.5:
+        cond = torch.flip(cond, [-1])
+        target = torch.flip(target, [-1])
+    turns = random.randint(0, 3)
+    if turns:
+        cond = torch.rot90(cond, turns, [-2, -1])
+        target = torch.rot90(target, turns, [-2, -1])
+    return cond, target
 
 
 random.seed(args.seed)
@@ -60,19 +76,39 @@ optimizer = torch.optim.Adam(model.parameters(), lr=args.learning_rate)
 args.checkpoint.parent.mkdir(parents=True, exist_ok=True)
 args.results_dir.mkdir(parents=True, exist_ok=True)
 history_path = args.results_dir / "sr3_training_history.json"
+last_path = args.checkpoint.with_name("sr3_last.pt")
 best_val = float("inf")
 history = []
+start_epoch = 0
+if args.resume:
+    resume_from = torch.load(args.resume, map_location=device)
+    if bool(resume_from["use_class"]) != use_class or int(resume_from["crop"]) != args.crop:
+        raise SystemExit("resume checkpoint does not match --no-class or --crop")
+    model.load_state_dict(resume_from["model_state_dict"])
+    start_epoch = int(resume_from["epoch"])
+    if history_path.exists():
+        history = json.loads(history_path.read_text(encoding="utf-8"))
+        history = [row for row in history if row["epoch"] <= start_epoch]
+    if history:
+        best_val = min(row["val_loss"] for row in history)
+    print(f"Resumed from {args.resume} at epoch {start_epoch}")
+if start_epoch >= args.epochs:
+    raise SystemExit(
+        f"checkpoint is already at epoch {start_epoch}; "
+        "pass a larger --epochs to continue"
+    )
 print(
     f"Device: {device}; train: {len(train_data)}; val: {len(val_data)}; "
     f"class embedding: {use_class}; crop: {args.crop}"
 )
 
-for epoch in range(1, args.epochs + 1):
+for epoch in range(start_epoch + 1, args.epochs + 1):
     model.train()
     train_sum = 0.0
     for lr_img, cond, target, label in train_loader:
         # same random crop from the bicubic and sharp images (much faster than 256x256)
         cond, target = crop_pair(cond, target, args.crop)
+        cond, target = augment_pair(cond, target)
         # rescale pixel values from [0, 1] to [-1, 1] for diffusion
         cond = cond.to(device) * 2 - 1
         target = target.to(device) * 2 - 1
@@ -98,21 +134,20 @@ for epoch in range(1, args.epochs + 1):
     history.append({"epoch": epoch, "train_loss": train_loss, "val_loss": val_loss})
     print(f"Epoch {epoch:03d}/{args.epochs}: train loss={train_loss:.5f}, val loss={val_loss:.5f}")
 
+    payload = {
+        "model_state_dict": model.state_dict(),
+        "epoch": epoch,
+        "val_loss": val_loss,
+        "crop": args.crop,
+        "use_class": use_class,
+        "num_classes": num_classes,
+        "steps": args.steps,
+        "base": args.base,
+        "seed": args.seed,
+    }
     if val_loss < best_val:
         best_val = val_loss
-        torch.save(
-            {
-                "model_state_dict": model.state_dict(),
-                "epoch": epoch,
-                "val_loss": val_loss,
-                "crop": args.crop,
-                "use_class": use_class,
-                "num_classes": num_classes,
-                "steps": args.steps,
-                "base": args.base,
-                "seed": args.seed,
-            },
-            args.checkpoint,
-        )
+        torch.save(payload, args.checkpoint)
         print(f"Saved best checkpoint: {args.checkpoint}")
+    torch.save(payload, last_path)
     history_path.write_text(json.dumps(history, indent=2) + "\n", encoding="utf-8")

@@ -1,0 +1,16 @@
+{
+  "name": "crop64-30",
+  "epochs": 30,
+  "train_crop": 64,
+  "score_size": 256,
+  "class_embedding": true,
+  "diffusion_steps": 200,
+  "sampling_steps": 50,
+  "seed": 612,
+  "augmentation": "paired horizontal flip, plus a rotation of 0, 90, 180, or 270 degrees applied to the condition and the target together",
+  "trainer": "dataset/train_sr3.py on step4-step5",
+  "checkpoint": "checkpoints/sr3_best.pt",
+  "history": "sr3_training_history.json",
+  "inspection": "../step5/",
+  "role": "Shorter run. The history is the loss curve. results/step5/ is one validation strip from six land-use classes. This checkpoint is not the SR3 column in results/compare/."
+}
