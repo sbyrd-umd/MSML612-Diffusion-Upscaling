@@ -134,3 +134,44 @@ six images is 16.4 dB. Those strips are not the 311-image comparison.
 ```
 python evaluate_sr3.py --one-per-class --ddim-steps 50 --results-dir results/step5
 ```
+
+## Retrain
+
+This run uses the wider U-Net (`--base 64`), min-SNR loss, and an EMA copy. The checkpoint keeps the EMA weights with the highest probe PSNR. Crop128 and crop64 checkpoints do not load into this network. The test split stays unused.
+
+From this folder, train on full 256×256 frames. Adam is `2e-4`, gradients are clipped at `1.0`, and the class embedding stays on. Those are the defaults, written out here:
+
+```
+python train_sr3.py --base 64 --crop 256 --batch-size 2 --grad-accum 8 --epochs 100
+```
+
+That writes `checkpoints/sr3_retrain.pt`, `checkpoints/sr3_retrain_last.pt`, and the history plus probe strips under `results/retrain/`.
+
+If a batch of 2 at 256 runs out of memory, rerun from scratch at 128 and keep the U-Net width. Resume will refuse the 256 checkpoint because the crop does not match:
+
+```
+python train_sr3.py --crop 128 --batch-size 4 --grad-accum 4
+```
+
+There is no automatic stop. After epoch 20, if the probe mean PSNR is still around 20 dB and the strips are still gray and grainy, stop that run and start a new one that diffuses the residual `(target - condition) / 2`:
+
+```
+python train_sr3.py --residual
+```
+
+`--residual` is off unless that flag is passed. Resume refuses a checkpoint whose crop, class switch, base, or residual flag disagrees with the command, so the residual run does not continue the full-image checkpoint. Point `--checkpoint` and `--results-dir` somewhere else if the first run's files should stay.
+
+Score the validation split at the training crop. The scorer reads `crop` and `residual` from the checkpoint, center-crops when that crop is below 256, and samples the saved EMA weights with seeded 50-step DDIM. The JSON and the per-image CSV report the mean and the spread for PSNR, SSIM, and LPIPS (AlexNet). Leave `--split-name test` unset; that split waits for Step 6.
+
+```
+python evaluate_sr3.py --checkpoint checkpoints/sr3_retrain.pt --results-dir results/retrain
+```
+
+`lpips` is listed in `requirements-step2.txt`. Install that file before this score. `check_step3.py` does not import it.
+
+At 256, the comparison is the existing full-frame bicubic result, 25.31 dB, and the SRCNN result, 26.17 dB. If the retrain used 128, rescore those baselines on the same center crop. SRCNN still runs on the full frame; the crop is applied to its output and the target:
+
+```
+python evaluate_bicubic_srcnn.py --method bicubic --crop 128
+python evaluate_bicubic_srcnn.py --method srcnn --crop 128
+```

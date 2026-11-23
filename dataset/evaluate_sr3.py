@@ -1,10 +1,12 @@
-# Step 3
-# Score the trained SR3 model on a split (val by default) using the same
-# PSNR/SSIM code (metrics.py) as the bicubic and SRCNN evaluation.
-# Writes a JSON summary and a per-image CSV under results/step3/.
-# The JSON records the class embedding, the DDIM step count, the training
-# crop, and the score size. When the score size differs from the training
-# crop, the metrics are marked not comparable to the full-frame baselines.
+# Score a trained SR3 checkpoint on a split (val by default).
+# PSNR and SSIM come from metrics.py, the same code as the bicubic and SRCNN
+# evaluation. LPIPS (AlexNet, from the lpips package) is reported beside them.
+# The checkpoint's residual flag selects the sampling path. Weights are the
+# saved EMA copy, and sampling is seeded DDIM.
+# When the training crop is below 256, the condition and the target are
+# center-cropped to that crop before sampling, so the score size matches the
+# training crop.
+# Writes a JSON summary and a per-image CSV.
 # Use --name sr3_noclass (and the no-class checkpoint) for the Step 6 model so files don't overwrite.
 
 import argparse
@@ -50,13 +52,32 @@ if args.split_name == "test":
 torch.manual_seed(args.seed)
 device = torch.device(args.device or ("cuda" if torch.cuda.is_available() else "cpu"))
 
-# build an empty SR3 with the same settings used in training, then load the saved weights
+# build an empty SR3 with the same settings used in training, then load the saved EMA weights
 checkpoint = torch.load(args.checkpoint, map_location=device)
-model = SR3(checkpoint["steps"], checkpoint["base"], checkpoint["num_classes"], checkpoint["use_class"]).to(device)
-model.load_state_dict(checkpoint["model_state_dict"])
+residual = bool(checkpoint["residual"]) if "residual" in checkpoint else False
+model = SR3(
+    checkpoint["steps"],
+    checkpoint["base"],
+    checkpoint["num_classes"],
+    checkpoint["use_class"],
+    residual=residual,
+).to(device)
+weights = checkpoint.get("ema_state_dict", checkpoint["model_state_dict"])
+model.load_state_dict(weights)
 model.eval()
 
 dataset = UCMercedTriples(args.split, args.split_name)
+
+
+def center_crop_pair(cond, target, crop):
+    """Center-crop NCHW condition and target together. A full frame is unchanged."""
+    height, width = cond.shape[-2], cond.shape[-1]
+    if crop >= height and crop >= width:
+        return cond, target
+    top = (height - crop) // 2
+    left = (width - crop) // 2
+    window = (..., slice(top, top + crop), slice(left, left + crop))
+    return cond[window], target[window]
 
 
 def selected_indices():
@@ -84,14 +105,31 @@ if "crop" not in checkpoint:
     )
 
 train_crop = int(checkpoint["crop"])
-# Images are square. This is the frame the metrics are computed on.
-score_size = int(dataset[0][2].shape[-1])
+# Images are square. Cropping to the training crop makes the scored window
+# the same size the network was trained on.
+frame_size = int(dataset[0][2].shape[-1])
+score_size = train_crop if train_crop < frame_size else frame_size
 comparable_to_full_frame_baselines = score_size == train_crop
-if not comparable_to_full_frame_baselines:
+if train_crop < frame_size:
+    print(
+        f"Center-cropping condition and target from {frame_size} to {train_crop} "
+        "so the score matches the training crop."
+    )
+elif not comparable_to_full_frame_baselines:
     print(
         f"Score size {score_size} differs from the training crop {train_crop}, "
-        "so these metrics are not comparable to the full-frame baselines."
+        "so these metrics are not comparable to baselines scored at that crop."
     )
+
+try:
+    import lpips
+except ImportError as error:
+    raise SystemExit(
+        "LPIPS scoring needs the lpips package. "
+        "Install it with: pip install -r requirements-step2.txt"
+    ) from error
+perceptual = lpips.LPIPS(net="alex").to(device)
+perceptual.eval()
 
 samples_dir = args.results_dir / f"{args.name}_samples"
 samples_dir.mkdir(parents=True, exist_ok=True)
@@ -102,11 +140,18 @@ csv_path = args.results_dir / f"{args.name}_{args.split_name}_per_image.csv"
 for start in range(0, len(indices), args.batch_size):
     idx = indices[start:start + args.batch_size]
     items = [dataset[i] for i in idx]  # each item: (64x64 input, bicubic, target, class)
-    cond = torch.stack([p[1] for p in items]).to(device) * 2 - 1  # bicubic images, scaled to [-1, 1]
+    cond = torch.stack([p[1] for p in items])
     target = torch.stack([p[2] for p in items])  # sharp originals, kept in [0, 1]
+    cond, target = center_crop_pair(cond, target, train_crop)
+    cond = cond.to(device) * 2 - 1  # bicubic images, scaled to [-1, 1]
     label = torch.stack([p[3] for p in items]).to(device)
     # generate sharpened images from noise with DDIM, then scale back to [0, 1]
     pred = ((model.sample(cond, label, args.ddim_steps).cpu() + 1) / 2).clamp(0, 1)
+    with torch.no_grad():
+        distances = perceptual(
+            pred.to(device) * 2 - 1,
+            target.to(device) * 2 - 1,
+        ).flatten()
 
     # saves a side-by-side picture: bicubic | SR3 | original
     for i, c, t, p in zip(idx, cond.cpu(), target, pred):
@@ -116,22 +161,23 @@ for start in range(0, len(indices), args.batch_size):
             stem = Path(dataset.paths[i]).parent.name if args.one_per_class else f"{i:03d}"
             Image.fromarray(array).save(samples_dir / f"{stem}.png")
 
-    for i, t, p in zip(idx, target, pred):
+    for i, t, p, distance in zip(idx, target, pred, distances.cpu()):
         rows.append(
             {
                 "image": dataset.paths[i],
                 **image_metrics(t.permute(1, 2, 0).numpy(), p.permute(1, 2, 0).numpy()),
+                "lpips": float(distance),
             }
         )
     print(f"Scored {len(rows)}/{len(indices)} images")
 
     # save scores to csv after each batch
     with csv_path.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=("image", "psnr", "ssim"))
+        writer = csv.DictWriter(handle, fieldnames=("image", "psnr", "ssim", "lpips"))
         writer.writeheader()
         writer.writerows(rows)
 
-# average PSNR/SSIM over all scored images and save the results
+# average PSNR, SSIM, and LPIPS over all scored images and save the results
 summary = summarize_metrics(rows)
 metrics_path = args.results_dir / f"{args.name}_{args.split_name}_metrics.json"
 payload = {
@@ -139,10 +185,13 @@ payload = {
     "split": args.split_name,
     "image_count": len(rows),
     "class_embedding": checkpoint["use_class"],
+    "residual": residual,
     "sampling_steps": args.ddim_steps,
     "train_crop": train_crop,
     "score_size": score_size,
     "comparable_to_full_frame_baselines": comparable_to_full_frame_baselines,
+    "lpips_net": "alex",
+    "weights": "ema" if "ema_state_dict" in checkpoint else "model_state_dict",
     "training_steps": checkpoint["steps"],
     "seed": args.seed,
     "checkpoint": str(args.checkpoint.resolve()),
@@ -152,5 +201,6 @@ metrics_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 print(f"PSNR: {summary['psnr']['mean']:.4f} +/- {summary['psnr']['std']:.4f} dB")
 print(f"SSIM: {summary['ssim']['mean']:.6f} +/- {summary['ssim']['std']:.6f}")
+print(f"LPIPS: {summary['lpips']['mean']:.6f} +/- {summary['lpips']['std']:.6f}")
 print(f"Summary: {metrics_path}")
 print(f"Per-image scores: {csv_path}")

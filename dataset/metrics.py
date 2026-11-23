@@ -15,7 +15,8 @@ with the tensor/image normalization used by the model code.
 
 ``summarize_metrics`` aggregates those per-image results into a mean and
 population standard deviation for each metric, allowing methods to be
-compared across the same validation or test images.
+compared across the same validation or test images. When a row also
+carries ``lpips``, that distance gets the same mean and spread.
 
 """
 
@@ -47,11 +48,16 @@ def image_metrics(target, prediction):
 
 
 def summarize_metrics(rows):
-    """Return mean and population standard deviation for PSNR and SSIM."""
+    """Return mean and population standard deviation for each recorded metric.
+
+    PSNR and SSIM are always present. LPIPS is included when the rows have it.
+    """
     if not rows:
         raise ValueError("Cannot summarize an empty set of metric rows")
     result = {}
-    for metric in ("psnr", "ssim"):
+    for metric in ("psnr", "ssim", "lpips"):
+        if metric not in rows[0]:
+            continue
         values = np.asarray([row[metric] for row in rows], dtype=np.float64)
         result[metric] = {
             "mean": float(values.mean()),
