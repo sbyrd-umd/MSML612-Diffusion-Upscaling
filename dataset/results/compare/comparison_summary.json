@@ -1,4 +1,7 @@
 {
+  "sr3_run": "crop128-100",
+  "sr3_run_file": "../sr3/sr3_run.json",
+  "note": "The SR3 column is the crop-128, 100-epoch checkpoint scored on full 256 frames. Bicubic and SRCNN are the Step 2 full-frame scores. Those SR3 numbers are not on the same pixels as the baselines.",
   "image_count": 311,
   "methods": {
     "bicubic": {

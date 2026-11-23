@@ -1,4 +1,5 @@
 # Compare bicubic, SRCNN, and SR3 on the same validation images.
+# The committed SR3 column is the crop128-100 run in results/sr3/sr3_run.json.
 # Reads the per-image PSNR/SSIM CSVs and writes, under results/compare/:
 #   comparison_summary.json  mean/std per method and per-image win rates
 #   comparison_by_class.csv  mean PSNR/SSIM per land-use class and method

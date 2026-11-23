@@ -116,6 +116,12 @@ Guidelines:
 
 **Done when:** samples are stable enough to score, and the checkpoint plus sampling settings are recorded.
 
+Two checkpoints are recorded. Details are in [`dataset/README.md`](dataset/README.md).
+
+The scored run is `crop128-100`: 100 epochs, 128×128 crops, class embedding on, no flips or 90-degree rotations, from `train_sr3.py` on `tbulbul_branch_1`. Loss curve: `dataset/results/sr3/sr3_training_history.json`. One 50-step DDIM pass on all 311 validation images: `dataset/results/sr3/sr3_val_metrics.json` (19.49 dB PSNR, 0.542 SSIM). `dataset/results/compare/` is that pass next to the Step 2 baselines. Training crops were 128 and the score size was 256, so those PSNR and SSIM numbers are not on the same pixels as bicubic and SRCNN.
+
+The inspection run is `crop64-30`: 30 epochs, 64×64 crops, paired flips and 90-degree rotations, from `train_sr3.py` on `step4-step5`. Loss curve: `dataset/results/step3/sr3_training_history.json`. Six class strips: `dataset/results/step5/`.
+
 ### Step 6 — Phase 1 evaluation (Week 5)
 
 - [ ] Run held-out metrics, the class-embedding ablation, and the side-by-side panel.
