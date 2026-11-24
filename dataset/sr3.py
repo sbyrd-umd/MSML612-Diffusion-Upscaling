@@ -2,7 +2,7 @@
 # Training: add random noise to the sharp image, teach a UNet to predict that noise,
 # given the 256x256 bicubic image (condition), the noise step t, and the land-use class.
 # The loss is min-SNR weighted (gamma = 5) so near-clean steps do not dominate.
-# Sampling: DDIM, starting from pure noise and denoising in a few tens of steps.
+# Sampling: DDIM from pure noise. samples averages that many draws.
 # residual=True diffuses (target - condition) / 2 and adds that residual back at the end.
 import math
 
@@ -146,19 +146,29 @@ class SR3(nn.Module):
         return (weight * per_image).mean()
 
     @torch.no_grad()
-    def sample(self, cond, label, ddim_steps=50):
-        # DDIM (eta = 0): deterministic, uses only ddim_steps of the training steps
-        x = torch.randn_like(cond)
+    def sample(self, cond, label, ddim_steps=50, samples=1):
+        # DDIM (eta = 0), even steps from pure noise.
+        # samples averages whole photos. The residual add-back happens on each
+        # chain first, so the factor of 2 is not applied to the average.
+        samples = int(samples)
+        if samples < 1:
+            raise ValueError("samples must be at least 1")
         ts = torch.linspace(self.steps - 1, 0, ddim_steps).round().long().tolist()
-        for k, i in enumerate(ts):
-            t = torch.full((cond.size(0),), i, device=cond.device, dtype=torch.long)
-            eps = self.net(torch.cat([cond, x], 1), t, label)
-            a = self.abar[i]
-            a_prev = self.abar[ts[k + 1]] if k + 1 < len(ts) else torch.ones_like(a)
-            x0 = ((x - (1 - a).sqrt() * eps) / a.sqrt()).clamp(-1, 1)  # current guess of the diffused image
-            x = a_prev.sqrt() * x0 + (1 - a_prev).sqrt() * eps
-        x = x.clamp(-1, 1)
-        if self.residual:
-            # x is the denoised residual; the photo is condition + 2 * residual
-            return (cond + 2 * x).clamp(-1, 1)
-        return x
+        photos = []
+        for _ in range(samples):
+            x = torch.randn_like(cond)
+            for k, i in enumerate(ts):
+                t = torch.full((cond.size(0),), i, device=cond.device, dtype=torch.long)
+                eps = self.net(torch.cat([cond, x], 1), t, label)
+                a = self.abar[i]
+                a_prev = self.abar[ts[k + 1]] if k + 1 < len(ts) else torch.ones_like(a)
+                x0 = ((x - (1 - a).sqrt() * eps) / a.sqrt()).clamp(-1, 1)  # current guess of the diffused image
+                x = a_prev.sqrt() * x0 + (1 - a_prev).sqrt() * eps
+            x = x.clamp(-1, 1)
+            if self.residual:
+                # x is the denoised residual; the photo is condition + 2 * residual
+                x = (cond + 2 * x).clamp(-1, 1)
+            photos.append(x)
+        if len(photos) == 1:
+            return photos[0]
+        return torch.stack(photos).mean(dim=0).clamp(-1, 1)

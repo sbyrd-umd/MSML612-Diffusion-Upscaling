@@ -7,7 +7,9 @@
 # center-cropped to that crop before sampling, so the score size matches the
 # training crop.
 # Writes a JSON summary and a per-image CSV.
-# Use --name sr3_noclass (and the no-class checkpoint) for the Step 6 model so files don't overwrite.
+# --samples is passed through to SR3.sample and written next to sampling_steps.
+# --probe scores the eight validation images the trainer uses, center-cropped
+# to the checkpoint crop, and always saves a bicubic | sample | ground-truth strip.
 
 import argparse
 import csv
@@ -30,20 +32,34 @@ parser.add_argument("--results-dir", type=Path, default=ROOT / "results" / "step
 parser.add_argument("--name", default="sr3")  # prefix for output files
 parser.add_argument("--batch-size", type=int, default=4)
 parser.add_argument("--ddim-steps", type=int, default=50)  # number of DDIM sampling steps
+parser.add_argument(
+    "--samples",
+    type=int,
+    default=1,
+    help="average this many independent DDIM chains",
+)
+parser.add_argument(
+    "--probe",
+    action="store_true",
+    help="score the eight validation images used by the training probe and always save strips",
+)
 parser.add_argument("--limit", type=int, default=None, help="score only the first N images")
 parser.add_argument("--save-every", type=int, default=16)  # save one picture every N images
-parser.add_argument(
-    "--one-per-class",
-    action="store_true",
-    help="score the first validation image from six land-use classes",
-)
 parser.add_argument("--seed", type=int, default=612)
 parser.add_argument("--device", default=None)
 args = parser.parse_args()
 
-# Step 5 looks across classes. The validation list is grouped by class, so a
-# small --limit would otherwise show only the first class.
-INSPECT_CLASSES = ("runway", "storagetanks", "forest", "agricultural", "harbor", "parkinglot")
+# Same eight images as train_sr3.PROBE_CLASSES, in that order.
+PROBE_CLASSES = (
+    "beach",
+    "forest",
+    "harbor",
+    "runway",
+    "agricultural",
+    "parkinglot",
+    "storagetanks",
+    "baseballdiamond",
+)
 
 if args.split_name == "test":
     print("The test split is reserved for step 6.")
@@ -66,7 +82,9 @@ weights = checkpoint.get("ema_state_dict", checkpoint["model_state_dict"])
 model.load_state_dict(weights)
 model.eval()
 
-dataset = UCMercedTriples(args.split, args.split_name)
+# The probe is the trainer's validation set. --split-name test stays unused.
+scored_split = "val" if args.probe else args.split_name
+dataset = UCMercedTriples(args.split, scored_split)
 
 
 def center_crop_pair(cond, target, crop):
@@ -80,21 +98,25 @@ def center_crop_pair(cond, target, crop):
     return cond[window], target[window]
 
 
-def selected_indices():
-    if not args.one_per_class:
-        count = min(args.limit or len(dataset), len(dataset))
-        if count == 0:
-            raise SystemExit(f"the {args.split_name} split has no images")
-        return list(range(count))
+def class_indices(names):
     found = {}
     for index, path in enumerate(dataset.paths):
         name = Path(path).parent.name
-        if name in INSPECT_CLASSES and name not in found:
+        if name in names and name not in found:
             found[name] = index
-    missing = [name for name in INSPECT_CLASSES if name not in found]
+    missing = [name for name in names if name not in found]
     if missing:
         raise SystemExit("no validation image for: " + ", ".join(missing))
-    return [found[name] for name in INSPECT_CLASSES]
+    return [found[name] for name in names]
+
+
+def selected_indices():
+    if args.probe:
+        return class_indices(PROBE_CLASSES)
+    count = min(args.limit or len(dataset), len(dataset))
+    if count == 0:
+        raise SystemExit(f"the {scored_split} split has no images")
+    return list(range(count))
 
 
 indices = selected_indices()
@@ -103,6 +125,11 @@ if "crop" not in checkpoint:
         "checkpoint is missing crop; the training crop has to be stored "
         "so a cropped run is not scored as a full frame"
     )
+
+if args.samples < 1:
+    raise SystemExit("--samples must be at least 1")
+if args.ddim_steps < 1:
+    raise SystemExit("--ddim-steps must be at least 1")
 
 train_crop = int(checkpoint["crop"])
 # Images are square. Cropping to the training crop makes the scored window
@@ -135,7 +162,7 @@ samples_dir = args.results_dir / f"{args.name}_samples"
 samples_dir.mkdir(parents=True, exist_ok=True)
 
 rows = []
-csv_path = args.results_dir / f"{args.name}_{args.split_name}_per_image.csv"
+csv_path = args.results_dir / f"{args.name}_{scored_split}_per_image.csv"
 
 for start in range(0, len(indices), args.batch_size):
     idx = indices[start:start + args.batch_size]
@@ -146,7 +173,12 @@ for start in range(0, len(indices), args.batch_size):
     cond = cond.to(device) * 2 - 1  # bicubic images, scaled to [-1, 1]
     label = torch.stack([p[3] for p in items]).to(device)
     # generate sharpened images from noise with DDIM, then scale back to [0, 1]
-    pred = ((model.sample(cond, label, args.ddim_steps).cpu() + 1) / 2).clamp(0, 1)
+    pred = ((model.sample(
+        cond,
+        label,
+        args.ddim_steps,
+        samples=args.samples,
+    ).cpu() + 1) / 2).clamp(0, 1)
     with torch.no_grad():
         distances = perceptual(
             pred.to(device) * 2 - 1,
@@ -155,10 +187,10 @@ for start in range(0, len(indices), args.batch_size):
 
     # saves a side-by-side picture: bicubic | SR3 | original
     for i, c, t, p in zip(idx, cond.cpu(), target, pred):
-        if args.one_per_class or i % args.save_every == 0:
+        if args.probe or i % args.save_every == 0:
             strip = torch.cat([(c + 1) / 2, p, t], dim=2)  # dim=2 joins them left to right
             array = (strip.clamp(0, 1).permute(1, 2, 0).numpy() * 255).round().astype("uint8")
-            stem = Path(dataset.paths[i]).parent.name if args.one_per_class else f"{i:03d}"
+            stem = Path(dataset.paths[i]).parent.name if args.probe else f"{i:03d}"
             Image.fromarray(array).save(samples_dir / f"{stem}.png")
 
     for i, t, p, distance in zip(idx, target, pred, distances.cpu()):
@@ -179,14 +211,15 @@ for start in range(0, len(indices), args.batch_size):
 
 # average PSNR, SSIM, and LPIPS over all scored images and save the results
 summary = summarize_metrics(rows)
-metrics_path = args.results_dir / f"{args.name}_{args.split_name}_metrics.json"
+metrics_path = args.results_dir / f"{args.name}_{scored_split}_metrics.json"
 payload = {
     "method": args.name,
-    "split": args.split_name,
+    "split": scored_split,
     "image_count": len(rows),
     "class_embedding": checkpoint["use_class"],
     "residual": residual,
     "sampling_steps": args.ddim_steps,
+    "samples": args.samples,
     "train_crop": train_crop,
     "score_size": score_size,
     "comparable_to_full_frame_baselines": comparable_to_full_frame_baselines,

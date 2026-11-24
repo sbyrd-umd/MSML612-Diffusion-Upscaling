@@ -1,0 +1,31 @@
+{
+  "method": "avg8",
+  "split": "val",
+  "image_count": 8,
+  "class_embedding": true,
+  "residual": true,
+  "sampling_steps": 50,
+  "samples": 8,
+  "train_crop": 128,
+  "score_size": 128,
+  "comparable_to_full_frame_baselines": true,
+  "lpips_net": "alex",
+  "weights": "ema",
+  "training_steps": 200,
+  "seed": 612,
+  "checkpoint": "C:\\Users\\sawby\\Desktop\\Desktop\\School\\MSML612\\MSML612-Diffusion-Upscaling\\dataset\\checkpoints\\sr3_residual.pt",
+  "metrics": {
+    "psnr": {
+      "mean": 27.869068767308743,
+      "std": 4.034536633365451
+    },
+    "ssim": {
+      "mean": 0.7397154308855534,
+      "std": 0.15139576786024467
+    },
+    "lpips": {
+      "mean": 0.2569732880219817,
+      "std": 0.16712243178338607
+    }
+  }
+}
