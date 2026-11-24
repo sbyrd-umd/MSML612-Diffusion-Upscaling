@@ -44,3 +44,18 @@ python evaluate_sr3.py --probe --checkpoint checkpoints/sr3_residual.pt --result
 Mean on those images: 27.87 dB PSNR, 0.740 SSIM, 0.257 LPIPS. Bicubic on the same eight crops is 28.06 dB and 0.755 SSIM. Strips are in `results/residual-sampling/avg8_samples/`.
 
 `python check_step3.py` runs one training batch with the class embedding on, then the same batch with it off.
+
+## Phase 1 test scores
+
+Held-out test split, 128 center crop, one 50-step sample per image, seed 612. The class-free run is a fresh residual train. It does not resume `checkpoints/sr3_residual.pt`.
+
+```
+python train_sr3.py --residual --no-class --crop 128 --base 64 --epochs 20 --checkpoint checkpoints/sr3_residual_noclass.pt --results-dir results/residual-noclass
+python evaluate_bicubic_srcnn.py --method bicubic --crop 128 --split-name test
+python evaluate_bicubic_srcnn.py --method srcnn --crop 128 --split-name test
+python evaluate_sr3.py --split-name test --checkpoint checkpoints/sr3_residual.pt --results-dir results/step6 --name sr3 --ddim-steps 50
+python evaluate_sr3.py --split-name test --checkpoint checkpoints/sr3_residual_noclass.pt --results-dir results/step6 --name sr3_noclass --ddim-steps 50
+python step6_report.py
+```
+
+`step6_report.py` trains a small land-use CNN on the real high-resolution training photos (128 center crop), freezes it, and scores top-1 on the true test crop, the bicubic upsample, and both diffusion samples. It reads the samples from `results/step6/sr3_predictions/` and `results/step6/sr3_noclass_predictions/`. It also writes `results/step6/panel.png` and `results/step6/phase1.md`. Checkpoints stay gitignored. The metrics, the panel, and the write-up are tracked.

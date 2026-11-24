@@ -118,11 +118,11 @@ Guidelines:
 
 The checkpoint to score is the residual run. Details are in [`dataset/README.md`](dataset/README.md).
 
-20 epochs, 128×128 crops, class embedding on, U-Net base 64, min-SNR loss, EMA weights. The diffused target is `(target - condition) / 2`. Checkpoint `dataset/checkpoints/sr3_residual.pt`. Loss curve: `dataset/results/residual/sr3_training_history.json`. One 50-step draw on the eight probe images was 24.68 dB. Averaging eight draws on those same crops was 27.87 dB PSNR, 0.740 SSIM, and 0.257 LPIPS. Bicubic on those crops was 28.06 dB and 0.755 SSIM. Strips: `dataset/results/residual-sampling/avg8_samples/`. The test split is still unused.
+20 epochs, 128×128 crops, class embedding on, U-Net base 64, min-SNR loss, EMA weights. The diffused target is `(target - condition) / 2`. Checkpoint `dataset/checkpoints/sr3_residual.pt`. Loss curve: `dataset/results/residual/sr3_training_history.json`. One 50-step draw on the eight probe images was 24.68 dB. Averaging eight draws on those same crops was 27.87 dB PSNR, 0.740 SSIM, and 0.257 LPIPS. Bicubic on those crops was 28.06 dB and 0.755 SSIM. Strips: `dataset/results/residual-sampling/avg8_samples/`. The test split is scored in Step 6.
 
 ### Step 6 — Phase 1 evaluation (Week 5)
 
-- [ ] Run held-out metrics, the class-embedding ablation, and the side-by-side panel.
+- [x] Run held-out metrics, the class-embedding ablation, and the side-by-side panel.
 
 Scores use the held-out test split from Step 1.
 
@@ -137,6 +137,8 @@ Guidelines:
 - Compare against the Phase 1 bar: better than bicubic on LPIPS and on the classifier, with PSNR close to SRCNN.
 
 **Done when:** the Phase 1 results table and the side-by-side panel are in the repo.
+
+The test table, classifier accuracies, and panel are in [`dataset/results/step6/phase1.md`](dataset/results/step6/phase1.md). Commands are in [`dataset/README.md`](dataset/README.md).
 
 ### Step 7 — WorldStrat fine-tune, or the write-up (Week 6)
 
