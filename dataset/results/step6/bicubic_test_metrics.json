@@ -1,0 +1,32 @@
+{
+  "method": "bicubic",
+  "split": "test",
+  "split_file": "C:\\Users\\sawby\\Desktop\\Desktop\\School\\MSML612\\MSML612-Diffusion-Upscaling\\dataset\\split.json",
+  "image_count": 311,
+  "resize": "Pillow bicubic: 256x256 -> 64x64 -> 256x256",
+  "image_range": "[0, 1]",
+  "score_size": 128,
+  "lpips_net": "alex",
+  "metrics": {
+    "psnr": {
+      "mean": 25.03086005430259,
+      "std": 4.6276098245135655
+    },
+    "ssim": {
+      "mean": 0.6725473846892835,
+      "std": 0.1386898479349224
+    },
+    "lpips": {
+      "mean": 0.4560003908788276,
+      "std": 0.13892734143300772
+    }
+  },
+  "versions": {
+    "python": "3.13.1",
+    "numpy": "2.5.1",
+    "pillow": "11.2.1",
+    "scikit_image": "0.26.0",
+    "torch": "2.15.0",
+    "lpips": "0.1.4"
+  }
+}

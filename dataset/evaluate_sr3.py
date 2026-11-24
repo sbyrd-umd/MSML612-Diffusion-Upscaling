@@ -7,6 +7,10 @@
 # center-cropped to that crop before sampling, so the score size matches the
 # training crop.
 # Writes a JSON summary and a per-image CSV.
+# A full test score (no --limit) also writes each prediction as its own PNG
+# under {name}_predictions/<class>/<stem>.png. The every-Nth comparison strip
+# stays as it is. A later classifier and panel read those PNGs instead of
+# sampling again.
 # --samples is passed through to SR3.sample and written next to sampling_steps.
 # --probe scores the eight validation images the trainer uses, center-cropped
 # to the checkpoint crop, and always saves a bicubic | sample | ground-truth strip.
@@ -61,9 +65,6 @@ PROBE_CLASSES = (
     "baseballdiamond",
 )
 
-if args.split_name == "test":
-    print("The test split is reserved for step 6.")
-
 # sampling uses random noise, so the seed makes the results repeatable
 torch.manual_seed(args.seed)
 device = torch.device(args.device or ("cuda" if torch.cuda.is_available() else "cpu"))
@@ -96,6 +97,13 @@ def center_crop_pair(cond, target, crop):
     left = (width - crop) // 2
     window = (..., slice(top, top + crop), slice(left, left + crop))
     return cond[window], target[window]
+
+
+def save_rgb(tensor, path):
+    """Write one CHW float image in [0, 1] as an 8-bit PNG."""
+    array = (tensor.clamp(0, 1).permute(1, 2, 0).numpy() * 255).round().astype("uint8")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(array).save(path)
 
 
 def class_indices(names):
@@ -160,6 +168,12 @@ perceptual.eval()
 
 samples_dir = args.results_dir / f"{args.name}_samples"
 samples_dir.mkdir(parents=True, exist_ok=True)
+# The probe and a --limit run stay strips-only. The full test split is the
+# seeded sample the later steps read, one PNG per image.
+save_each_prediction = scored_split == "test" and args.limit is None
+predictions_dir = args.results_dir / f"{args.name}_predictions"
+if save_each_prediction:
+    predictions_dir.mkdir(parents=True, exist_ok=True)
 
 rows = []
 csv_path = args.results_dir / f"{args.name}_{scored_split}_per_image.csv"
@@ -189,9 +203,11 @@ for start in range(0, len(indices), args.batch_size):
     for i, c, t, p in zip(idx, cond.cpu(), target, pred):
         if args.probe or i % args.save_every == 0:
             strip = torch.cat([(c + 1) / 2, p, t], dim=2)  # dim=2 joins them left to right
-            array = (strip.clamp(0, 1).permute(1, 2, 0).numpy() * 255).round().astype("uint8")
             stem = Path(dataset.paths[i]).parent.name if args.probe else f"{i:03d}"
-            Image.fromarray(array).save(samples_dir / f"{stem}.png")
+            save_rgb(strip, samples_dir / f"{stem}.png")
+        if save_each_prediction:
+            relative = Path(dataset.paths[i]).with_suffix(".png")
+            save_rgb(p, predictions_dir / relative)
 
     for i, t, p, distance in zip(idx, target, pred, distances.cpu()):
         rows.append(
@@ -230,6 +246,8 @@ payload = {
     "checkpoint": str(args.checkpoint.resolve()),
     "metrics": summary,
 }
+if save_each_prediction:
+    payload["predictions"] = str(predictions_dir.resolve())
 metrics_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 print(f"PSNR: {summary['psnr']['mean']:.4f} +/- {summary['psnr']['std']:.4f} dB")
@@ -237,3 +255,5 @@ print(f"SSIM: {summary['ssim']['mean']:.6f} +/- {summary['ssim']['std']:.6f}")
 print(f"LPIPS: {summary['lpips']['mean']:.6f} +/- {summary['lpips']['std']:.6f}")
 print(f"Summary: {metrics_path}")
 print(f"Per-image scores: {csv_path}")
+if save_each_prediction:
+    print(f"Predictions: {predictions_dir}")

@@ -1,0 +1,32 @@
+{
+  "method": "sr3_noclass",
+  "split": "test",
+  "image_count": 311,
+  "class_embedding": false,
+  "residual": true,
+  "sampling_steps": 50,
+  "samples": 1,
+  "train_crop": 128,
+  "score_size": 128,
+  "comparable_to_full_frame_baselines": true,
+  "lpips_net": "alex",
+  "weights": "ema",
+  "training_steps": 200,
+  "seed": 612,
+  "checkpoint": "C:\\Users\\sawby\\Desktop\\Desktop\\School\\MSML612\\MSML612-Diffusion-Upscaling\\dataset\\checkpoints\\sr3_residual_noclass.pt",
+  "metrics": {
+    "psnr": {
+      "mean": 23.397567136713725,
+      "std": 3.0910016735967023
+    },
+    "ssim": {
+      "mean": 0.5667696409047225,
+      "std": 0.0973284514731318
+    },
+    "lpips": {
+      "mean": 0.328992103552895,
+      "std": 0.10858029938271256
+    }
+  },
+  "predictions": "C:\\Users\\sawby\\Desktop\\Desktop\\School\\MSML612\\MSML612-Diffusion-Upscaling\\dataset\\results\\step6\\sr3_noclass_predictions"
+}
