@@ -19,7 +19,7 @@ test`` writes ``*_test_*`` files under ``results/step6/``.
 default, 256, scores the full frame, so the published bicubic and SRCNN
 numbers stay the comparison. SRCNN still runs on the full frame; the crop
 is applied to its output and the target so the pixels match. Use that when
-an SR3 retrain was scored on a 128 crop.
+the residual SR3 models were scored on a 128 crop.
 
 Example commands, run from this directory::
 
