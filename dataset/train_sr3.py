@@ -8,6 +8,7 @@
 # --resume continues the epoch count from a checkpoint. --epochs is the total epoch to reach.
 # Use --no-class to train the model without the land-use embedding (Step 6).
 import argparse
+import copy
 import json
 import random
 from pathlib import Path
@@ -33,7 +34,11 @@ parser.add_argument("--no-class", action="store_true")  # turn the class embeddi
 parser.add_argument("--seed", type=int, default=612)
 parser.add_argument("--device", default=None)
 parser.add_argument("--resume", type=Path, default=None, help="checkpoint to continue from")
+parser.add_argument("--ema-decay", type=float, default=None, help="enable EMA with decay in [0, 1)")
 args = parser.parse_args()
+
+if args.ema_decay is not None and not 0 <= args.ema_decay < 1:
+    parser.error("--ema-decay must be in [0, 1)")
 
 
 def crop_pair(cond, target, crop):
@@ -80,6 +85,7 @@ last_path = args.checkpoint.with_name("sr3_last.pt")
 best_val = float("inf")
 history = []
 start_epoch = 0
+resume_from = None
 if args.resume:
     resume_from = torch.load(args.resume, map_location=device)
     if bool(resume_from["use_class"]) != use_class or int(resume_from["crop"]) != args.crop:
@@ -92,6 +98,19 @@ if args.resume:
     if history:
         best_val = min(row["val_loss"] for row in history)
     print(f"Resumed from {args.resume} at epoch {start_epoch}")
+ema_model = None
+if resume_from is not None and "ema_state_dict" in resume_from:
+    if args.ema_decay is None:
+        raise SystemExit("checkpoint contains EMA weights; pass --ema-decay to continue tracking them")
+    if resume_from["ema_decay"] != args.ema_decay:
+        raise SystemExit("resume checkpoint EMA decay does not match --ema-decay")
+if args.ema_decay is not None:
+    ema_model = copy.deepcopy(model).requires_grad_(False)
+    if resume_from is not None and "ema_state_dict" in resume_from:
+        ema_model.load_state_dict(resume_from["ema_state_dict"])
+        print(f"Restored EMA weights (decay {args.ema_decay})")
+    else:
+        print(f"Initialized EMA from model weights (decay {args.ema_decay})")
 if start_epoch >= args.epochs:
     raise SystemExit(
         f"checkpoint is already at epoch {start_epoch}; "
@@ -117,6 +136,10 @@ for epoch in range(start_epoch + 1, args.epochs + 1):
         loss = model.loss(cond, target, label)
         loss.backward()
         optimizer.step()
+        if ema_model is not None and args.ema_decay is not None:
+            with torch.no_grad():
+                for ema_param, param in zip(ema_model.parameters(), model.parameters()):
+                    ema_param.lerp_(param, 1 - args.ema_decay)
         train_sum += loss.item() * cond.size(0)
 
     model.eval()
@@ -145,6 +168,9 @@ for epoch in range(start_epoch + 1, args.epochs + 1):
         "base": args.base,
         "seed": args.seed,
     }
+    if ema_model is not None:
+        payload["ema_state_dict"] = ema_model.state_dict()
+        payload["ema_decay"] = args.ema_decay
     if val_loss < best_val:
         best_val = val_loss
         torch.save(payload, args.checkpoint)
