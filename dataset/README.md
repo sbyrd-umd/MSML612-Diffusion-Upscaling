@@ -1,5 +1,7 @@
 # Dataset
 
+The full run order is in [../RUNNING.md](../RUNNING.md). Notes on each script are in [../docs/](../docs/).
+
 UC Merced, class-stratified. From this folder:
 
 ```
