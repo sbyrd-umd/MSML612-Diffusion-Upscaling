@@ -1,0 +1,31 @@
+{
+  "method": "sr3_noclass",
+  "split": "val",
+  "image_count": 311,
+  "class_embedding": false,
+  "sampling_steps": 50,
+  "train_crop": 256,
+  "score_size": 256,
+  "comparable_to_full_frame_baselines": true,
+  "training_steps": 200,
+  "seed": 612,
+  "checkpoint": "/content/drive/MyDrive/MSML612_runs/20261125_015006/dataset/checkpoints/noclass/sr3_best.pt",
+  "weights": "ema",
+  "ema_decay": 0.999,
+  "metrics": {
+    "psnr": {
+      "mean": 20.235389583439268,
+      "std": 4.087145164692645
+    },
+    "ssim": {
+      "mean": 0.608754981944032,
+      "std": 0.13304233006099267
+    },
+    "lpips": {
+      "mean": 0.27392407528265494,
+      "std": 0.1304381324926377
+    }
+  },
+  "lpips_network": "alex",
+  "lpips_version": "0.1.4"
+}

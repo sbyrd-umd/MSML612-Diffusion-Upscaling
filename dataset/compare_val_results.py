@@ -18,7 +18,7 @@ METRICS = ("psnr", "ssim")
 parser = argparse.ArgumentParser()
 parser.add_argument("--bicubic-csv", type=Path, default=ROOT / "results" / "step2" / "bicubic_validation_per_image.csv")
 parser.add_argument("--srcnn-csv", type=Path, default=ROOT / "results" / "step2" / "srcnn_validation_per_image.csv")
-parser.add_argument("--sr3-csv", type=Path, default=ROOT / "results" / "sr3_val_per_image.csv")
+parser.add_argument("--sr3-csv", type=Path, default=ROOT / "results" / "sr3" / "sr3_val_per_image.csv")
 parser.add_argument("--results-dir", type=Path, default=ROOT / "results" / "compare")
 args = parser.parse_args()
 
@@ -64,6 +64,21 @@ for metric in METRICS:
         "srcnn_over_bicubic": wins(metric, "srcnn", "bicubic"),
     }
 
+summary["top_sr3_images"] = {
+    metric: [
+        {
+            "image": image,
+            metric: scores["sr3"][image][metric],
+            "method_scores": {
+                method: {score_metric: scores[method][image][score_metric] for score_metric in METRICS}
+                for method in METHODS
+            },
+        }
+        for image in sorted(images, key=lambda name: scores["sr3"][name][metric], reverse=True)[:10]
+    ]
+    for metric in METRICS
+}
+
 args.results_dir.mkdir(parents=True, exist_ok=True)
 (args.results_dir / "comparison_summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
@@ -103,4 +118,11 @@ for metric in METRICS:
         f"{metric.upper()}: SR3 beats bicubic on {f['sr3_over_bicubic']:.1%}, "
         f"SR3 beats SRCNN on {f['sr3_over_srcnn']:.1%}, SRCNN beats bicubic on {f['srcnn_over_bicubic']:.1%} of images"
     )
+for metric in METRICS:
+    print(f"\nTop 10 SR3 images by {metric.upper()} (scores across all methods):")
+    for rank, result in enumerate(summary["top_sr3_images"][metric], start=1):
+        method_scores = " | ".join(
+            f"{method}={result['method_scores'][method][metric]:.4f}" for method in METHODS
+        )
+        print(f"{rank:2d}. {result['image']}: {method_scores}")
 print(f"Saved to {args.results_dir}")

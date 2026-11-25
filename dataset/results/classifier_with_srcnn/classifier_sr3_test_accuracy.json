@@ -1,0 +1,53 @@
+{
+  "split": "test",
+  "image_count": 311,
+  "classes": [
+    "agricultural",
+    "airplane",
+    "baseballdiamond",
+    "beach",
+    "buildings",
+    "chaparral",
+    "denseresidential",
+    "forest",
+    "freeway",
+    "golfcourse",
+    "harbor",
+    "intersection",
+    "mediumresidential",
+    "mobilehomepark",
+    "overpass",
+    "parkinglot",
+    "river",
+    "runway",
+    "sparseresidential",
+    "storagetanks",
+    "tenniscourt"
+  ],
+  "classifier_checkpoint": "/content/drive/MyDrive/MSML612_runs/20261125_015006/dataset/checkpoints/landuse_classifier.pt",
+  "classifier_validation_accuracy": 0.9839228295819936,
+  "sr3_metrics": "/content/drive/MyDrive/MSML612_runs/20261125_015006/dataset/results/test_metrics/sr3_test_metrics.json",
+  "sr3_checkpoint": "/content/drive/MyDrive/MSML612_runs/20261125_015006/dataset/checkpoints/conditioned/sr3_best.pt",
+  "sr3_weights": "ema",
+  "sr3_sampling_steps": 50,
+  "sr3_seed": 612,
+  "methods": {
+    "original": {
+      "correct": 298,
+      "accuracy": 0.9581993569131833
+    },
+    "bicubic": {
+      "correct": 272,
+      "accuracy": 0.8745980707395499
+    },
+    "srcnn": {
+      "correct": 283,
+      "accuracy": 0.909967845659164
+    },
+    "sr3": {
+      "correct": 270,
+      "accuracy": 0.8681672025723473
+    }
+  },
+  "srcnn_checkpoint": "/content/drive/MyDrive/MSML612_runs/20261125_015006/dataset/checkpoints/srcnn_best.pt"
+}

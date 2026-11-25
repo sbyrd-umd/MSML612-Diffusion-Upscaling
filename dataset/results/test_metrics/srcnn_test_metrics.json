@@ -1,0 +1,32 @@
+{
+  "method": "srcnn",
+  "split": "test",
+  "split_file": "/content/drive/MyDrive/MSML612_runs/20261125_015006/dataset/split.json",
+  "image_count": 311,
+  "resize": "Pillow bicubic: 256x256 -> 64x64 -> 256x256",
+  "image_range": "[0, 1]",
+  "metrics": {
+    "psnr": {
+      "mean": 25.7347999196012,
+      "std": 3.9594681706402217
+    },
+    "ssim": {
+      "mean": 0.7119268302317601,
+      "std": 0.12492108317073916
+    },
+    "lpips": {
+      "mean": 0.394413518560661,
+      "std": 0.1465827759574771
+    }
+  },
+  "versions": {
+    "python": "3.13.16",
+    "numpy": "2.4.6",
+    "pillow": "11.3.0",
+    "scikit_image": "0.25.2",
+    "torch": "2.14.1+cu130",
+    "lpips": "0.1.4"
+  },
+  "checkpoint": "/content/drive/MyDrive/MSML612_runs/20261125_015006/dataset/checkpoints/srcnn_best.pt",
+  "lpips_network": "alex"
+}

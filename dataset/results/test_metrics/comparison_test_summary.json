@@ -1,0 +1,129 @@
+{
+  "split": "test",
+  "image_count": 311,
+  "lpips_network": "alex",
+  "methods": {
+    "bicubic": {
+      "psnr": {
+        "mean": 24.928143945571826,
+        "std": 4.04937520986932
+      },
+      "ssim": {
+        "mean": 0.669085262073773,
+        "std": 0.13114408350423312
+      },
+      "lpips": {
+        "mean": 0.48774003570486113,
+        "std": 0.136133710056178
+      }
+    },
+    "srcnn": {
+      "psnr": {
+        "mean": 25.7347999196012,
+        "std": 3.9594681706402213
+      },
+      "ssim": {
+        "mean": 0.7119268302317601,
+        "std": 0.12492108317073916
+      },
+      "lpips": {
+        "mean": 0.394413518560661,
+        "std": 0.14658277595747712
+      }
+    },
+    "sr3": {
+      "psnr": {
+        "mean": 20.193316822695586,
+        "std": 3.618795687232103
+      },
+      "ssim": {
+        "mean": 0.5860706561056364,
+        "std": 0.12154597962687273
+      },
+      "lpips": {
+        "mean": 0.2899014943090666,
+        "std": 0.09444694952662964
+      }
+    }
+  },
+  "comparisons": {
+    "sr3_over_bicubic": {
+      "psnr": {
+        "mean_difference": -4.734827122876242,
+        "wins": 12,
+        "ties": 0,
+        "losses": 299,
+        "fraction_better": 0.03858520900321544
+      },
+      "ssim": {
+        "mean_difference": -0.08301460596813649,
+        "wins": 22,
+        "ties": 0,
+        "losses": 289,
+        "fraction_better": 0.0707395498392283
+      },
+      "lpips": {
+        "mean_difference": -0.19783854139579454,
+        "wins": 299,
+        "ties": 0,
+        "losses": 12,
+        "fraction_better": 0.9614147909967846
+      }
+    },
+    "sr3_over_srcnn": {
+      "psnr": {
+        "mean_difference": -5.541483096905614,
+        "wins": 0,
+        "ties": 0,
+        "losses": 311,
+        "fraction_better": 0.0
+      },
+      "ssim": {
+        "mean_difference": -0.12585617412612368,
+        "wins": 0,
+        "ties": 0,
+        "losses": 311,
+        "fraction_better": 0.0
+      },
+      "lpips": {
+        "mean_difference": -0.10451202425159442,
+        "wins": 244,
+        "ties": 0,
+        "losses": 67,
+        "fraction_better": 0.7845659163987139
+      }
+    },
+    "srcnn_over_bicubic": {
+      "psnr": {
+        "mean_difference": 0.8066559740293717,
+        "wins": 305,
+        "ties": 0,
+        "losses": 6,
+        "fraction_better": 0.9807073954983923
+      },
+      "ssim": {
+        "mean_difference": 0.042841568157987196,
+        "wins": 308,
+        "ties": 0,
+        "losses": 3,
+        "fraction_better": 0.9903536977491961
+      },
+      "lpips": {
+        "mean_difference": -0.09332651714420012,
+        "wins": 311,
+        "ties": 0,
+        "losses": 0,
+        "fraction_better": 1.0
+      }
+    }
+  },
+  "sr3_evaluation": {
+    "checkpoint": "/content/drive/MyDrive/MSML612_runs/20261125_015006/dataset/checkpoints/conditioned/sr3_best.pt",
+    "weights": "ema",
+    "sampling_steps": 50,
+    "seed": 612,
+    "train_crop": 256,
+    "score_size": 256,
+    "comparable_to_full_frame_baselines": true
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "method": "bicubic",
+  "split": "test",
+  "split_file": "/content/drive/MyDrive/MSML612_runs/20261125_015006/dataset/split.json",
+  "image_count": 311,
+  "resize": "Pillow bicubic: 256x256 -> 64x64 -> 256x256",
+  "image_range": "[0, 1]",
+  "metrics": {
+    "psnr": {
+      "mean": 24.92814394557183,
+      "std": 4.0493752098693205
+    },
+    "ssim": {
+      "mean": 0.669085262073773,
+      "std": 0.13114408350423312
+    },
+    "lpips": {
+      "mean": 0.48774003570486113,
+      "std": 0.136133710056178
+    }
+  },
+  "versions": {
+    "python": "3.13.16",
+    "numpy": "2.4.6",
+    "pillow": "11.3.0",
+    "scikit_image": "0.25.2",
+    "torch": "2.14.1+cu130",
+    "lpips": "0.1.4"
+  },
+  "lpips_network": "alex"
+}

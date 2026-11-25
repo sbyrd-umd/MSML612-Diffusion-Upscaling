@@ -22,6 +22,7 @@ checkpoints/
 *.pth
 *.ckpt
 *.safetensors
+*.npy
 
 # Notebook and OS junk
 .ipynb_checkpoints/
