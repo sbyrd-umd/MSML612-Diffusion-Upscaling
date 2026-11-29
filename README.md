@@ -2,6 +2,8 @@
 
 MSML 612 class project. Team: Sawyer Byrd, Taner Bulbul, Jude.
 
+The run order and the notes on each script are in [RUNNING.md](RUNNING.md).
+
 We train an [SR3](https://arxiv.org/abs/2104.07636)-style diffusion upscaler on overhead imagery. The low-resolution image is concatenated with the noisy high-resolution candidate, and a U-Net predicts the noise. On labeled aerial data the land-use class is embedded beside the timestep. Phase 1 (UC Merced, synthetic 4×) is the work we are committing to. Phase 2 (a WorldStrat subset with real Sentinel-2 inputs) starts only if those samples are stable.
 
 The full proposal is [`MSML612_Diffusion_Upscaling_Proposal.docx.pdf`](MSML612_Diffusion_Upscaling_Proposal.docx.pdf). This page is the working schedule.
@@ -118,11 +120,11 @@ Guidelines:
 
 The checkpoint to score is the residual run. Details are in [`dataset/README.md`](dataset/README.md).
 
-20 epochs, 128×128 crops, class embedding on, U-Net base 64, min-SNR loss, EMA weights. The diffused target is `(target - condition) / 2`. Checkpoint `dataset/checkpoints/sr3_residual.pt`. Loss curve: `dataset/results/residual/sr3_training_history.json`. One 50-step draw on the eight probe images was 24.68 dB. Averaging eight draws on those same crops was 27.87 dB PSNR, 0.740 SSIM, and 0.257 LPIPS. Bicubic on those crops was 28.06 dB and 0.755 SSIM. Strips: `dataset/results/residual-sampling/avg8_samples/`. The test split is still unused.
+20 epochs, 128×128 crops, class embedding on, U-Net base 64, min-SNR loss, EMA weights. The diffused target is `(target - condition) / 2`. Checkpoint `dataset/checkpoints/sr3_residual.pt`. Loss curve: `dataset/results/residual/sr3_training_history.json`. One 50-step draw on the eight probe images was 24.68 dB. Averaging eight draws on those same crops was 27.87 dB PSNR, 0.740 SSIM, and 0.257 LPIPS. Bicubic on those crops was 28.06 dB and 0.755 SSIM. Strips: `dataset/results/residual-sampling/avg8_samples/`. The test split is scored in Step 6.
 
 ### Step 6 — Phase 1 evaluation (Week 5)
 
-- [ ] Run held-out metrics, the class-embedding ablation, and the side-by-side panel.
+- [x] Run held-out metrics, the class-embedding ablation, and the side-by-side panel.
 
 Scores use the held-out test split from Step 1.
 
@@ -137,6 +139,8 @@ Guidelines:
 - Compare against the Phase 1 bar: better than bicubic on LPIPS and on the classifier, with PSNR close to SRCNN.
 
 **Done when:** the Phase 1 results table and the side-by-side panel are in the repo.
+
+The test table, classifier accuracies, and panel are in [`dataset/results/step6/phase1.md`](dataset/results/step6/phase1.md). Commands are in [`dataset/README.md`](dataset/README.md).
 
 ### Step 7 — WorldStrat fine-tune, or the write-up (Week 6)
 

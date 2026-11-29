@@ -5,8 +5,9 @@
 # Validation loss uses one center crop at the training size.
 # After every optimizer step an EMA copy is updated (decay 0.999, with early-step warmup).
 # Every 5 epochs that copy is sampled with 50-step DDIM on a fixed 8-image probe.
-# checkpoints/sr3_retrain.pt keeps the EMA weights with the highest probe PSNR.
-# checkpoints/sr3_retrain_last.pt is the latest epoch, and the file to pass to --resume.
+# --checkpoint keeps the EMA weights with the highest probe PSNR.
+# The same stem with _last before the extension is the latest epoch, and the file to pass to --resume.
+# The scored run is checkpoints/sr3_residual.pt under results/residual.
 # --epochs is the total epoch to reach. --residual diffuses (target - condition) / 2.
 import argparse
 import copy

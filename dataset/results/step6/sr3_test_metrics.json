@@ -1,0 +1,32 @@
+{
+  "method": "sr3",
+  "split": "test",
+  "image_count": 311,
+  "class_embedding": true,
+  "residual": true,
+  "sampling_steps": 50,
+  "samples": 1,
+  "train_crop": 128,
+  "score_size": 128,
+  "comparable_to_full_frame_baselines": true,
+  "lpips_net": "alex",
+  "weights": "ema",
+  "training_steps": 200,
+  "seed": 612,
+  "checkpoint": "C:\\Users\\sawby\\Desktop\\Desktop\\School\\MSML612\\MSML612-Diffusion-Upscaling\\dataset\\checkpoints\\sr3_residual.pt",
+  "metrics": {
+    "psnr": {
+      "mean": 23.052174377414296,
+      "std": 3.1907843639006512
+    },
+    "ssim": {
+      "mean": 0.5255501265502819,
+      "std": 0.09826754830626792
+    },
+    "lpips": {
+      "mean": 0.347299212140669,
+      "std": 0.10944527137370473
+    }
+  },
+  "predictions": "C:\\Users\\sawby\\Desktop\\Desktop\\School\\MSML612\\MSML612-Diffusion-Upscaling\\dataset\\results\\step6\\sr3_predictions"
+}

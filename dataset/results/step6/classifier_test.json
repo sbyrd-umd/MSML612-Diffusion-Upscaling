@@ -1,0 +1,64 @@
+{
+  "crop": 128,
+  "epochs": 20,
+  "batch_size": 32,
+  "learning_rate": 0.001,
+  "seed": 612,
+  "trained_on": "real high-resolution training images, center crop, then frozen",
+  "train_images": 1434,
+  "train_accuracy": 0.7566248256624826,
+  "test_images": 311,
+  "class_count": 21,
+  "class_names": [
+    "agricultural",
+    "airplane",
+    "baseballdiamond",
+    "beach",
+    "buildings",
+    "chaparral",
+    "denseresidential",
+    "forest",
+    "freeway",
+    "golfcourse",
+    "harbor",
+    "intersection",
+    "mediumresidential",
+    "mobilehomepark",
+    "overpass",
+    "parkinglot",
+    "river",
+    "runway",
+    "sparseresidential",
+    "storagetanks",
+    "tenniscourt"
+  ],
+  "accuracies": {
+    "ground_truth": {
+      "correct": 172,
+      "count": 311,
+      "accuracy": 0.5530546623794212
+    },
+    "bicubic": {
+      "correct": 125,
+      "count": 311,
+      "accuracy": 0.40192926045016075
+    },
+    "sr3": {
+      "correct": 169,
+      "count": 311,
+      "accuracy": 0.5434083601286174
+    },
+    "sr3_noclass": {
+      "correct": 163,
+      "count": 311,
+      "accuracy": 0.5241157556270096
+    }
+  },
+  "panel": "panel.png",
+  "panel_images": [
+    "runway/runway81.tif",
+    "storagetanks/storagetanks70.tif",
+    "baseballdiamond/baseballdiamond12.tif"
+  ],
+  "device": "Windows-11-10.0.26200-SP0, CPU"
+}
