@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Phase 1 demo</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <h1>Class-conditioned diffusion upscaling</h1>
+  <p>UC Merced test set, 4×, 128 center crop. One scored sample per image.</p>
+  <p>LPIPS and the classifier beat bicubic. PSNR is 2.86 dB behind SRCNN, so that part of the bar is missed.</p>
+
+  <table>
+    <tr>
+      <th>Method</th><th>PSNR</th><th>SSIM</th><th>LPIPS</th>
+    </tr>
+    <tr><td>Bicubic</td><td>25.03</td><td>0.673</td><td>0.456</td></tr>
+    <tr><td>SRCNN</td><td>25.91</td><td>0.717</td><td>0.360</td></tr>
+    <tr><td>Class-conditioned SR3</td><td>23.05</td><td>0.526</td><td>0.347</td></tr>
+    <tr><td>Class-free SR3</td><td>23.40</td><td>0.567</td><td>0.329</td></tr>
+  </table>
+  <p>Frozen classifier, top-1: ground truth 55.3%, bicubic 40.2%, class-conditioned 54.3%, class-free 52.4%.</p>
+
+  <p class="controls">
+    <label>Class <select id="class"></select></label>
+    <button id="prev" type="button">Previous</button>
+    <button id="next" type="button">Next</button>
+    <button id="panel" type="button">Panel scenes</button>
+    <button id="best" type="button">Best LPIPS</button>
+    <button id="worst" type="button">Worst PSNR</button>
+    <span id="count"></span>
+  </p>
+
+  <h2 id="title">Loading…</h2>
+  <div id="grid"></div>
+
+  <div id="player" hidden>
+    <button id="play" type="button">Play denoise</button>
+    <span id="play-note"></span>
+    <img id="frame" alt="">
+  </div>
+
+  <p>
+    <button id="live" type="button">Sample this image live</button>
+    <span id="live-status"></span>
+  </p>
+  <img id="live-img" alt="" hidden>
+  <p id="live-metrics"></p>
+
+  <script src="app.js"></script>
+</body>
+</html>
