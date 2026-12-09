@@ -1,5 +1,13 @@
 # Running the experiment
 
+The entry point is one command. From `dataset/`, with the three weight files in `checkpoints/`:
+
+```
+python reproduce_phase1.py
+```
+
+That scores bicubic, SRCNN, and both SR3 checkpoints on the 128 center crop of the test split, trains the custom classifier and the ResNet-18 probe, and checks the new means and classifier counts against the tracked JSON in `results/step6/`. It does not train the super-resolution models. `--train` does that first (`prepare_ucmerced.py`, `train_srcnn.py`, and both 20-epoch `train_sr3.py` commands). The reported SR3 checkpoints were trained on a laptop NVIDIA GeForce RTX 4060, and a new training run can fail the check if the test scores move. The sections below are those same steps, one script at a time.
+
 Run the commands below from `dataset/`. Imports are local (`from srcnn import ...`), so Python started one folder up fails on the first import.
 
 `ucmerced/` and `checkpoints/` are gitignored. `prepare_ucmerced.py` downloads the images into `ucmerced/`, and training writes the `.pt` files under `checkpoints/`. The split, the metric files, the plots, and `results/step6/phase1.md` are already in the repo, so you can read the Phase 1 numbers without retraining. Sampling again needs a copy of the weights, because those files are gitignored.
@@ -18,6 +26,7 @@ Notes on the scripts:
 - [docs/train_sr3.md](docs/train_sr3.md) is the SR3 training loop, the probe, and `check_step3.py`.
 - [docs/evaluate_sr3.md](docs/evaluate_sr3.md) is diffusion scoring.
 - [docs/step6_report.md](docs/step6_report.md) is the classifier, the panel, and `phase1.md`.
+- [docs/landuse_resnet.md](docs/landuse_resnet.md) is the ResNet-18 probe.
 
 ## Setup
 
@@ -26,7 +35,7 @@ cd dataset
 pip install -r requirements-step2.txt
 ```
 
-That installs NumPy, Matplotlib, Pillow, scikit-image, PyTorch, and lpips. The requirements file pins Pillow to 9.1 or newer and leaves the other versions open. The machine that wrote the tracked test scores is listed in `phase1.md`: Python 3.13.1, NumPy 2.5.1, Pillow 11.2.1, scikit-image 0.26.0, PyTorch 2.15.0, and lpips 0.1.4. Every command after this one assumes the shell is still in `dataset/`.
+That installs NumPy, Matplotlib, Pillow, scikit-image, PyTorch, torchvision, and lpips. The requirements file pins Pillow to 9.1 or newer and leaves the other versions open. The machine that wrote the tracked test scores is listed in `phase1.md`: Python 3.13.1, NumPy 2.5.1, Pillow 11.2.1, scikit-image 0.26.0, PyTorch 2.15.0, and lpips 0.1.4. Every command after this one assumes the shell is still in `dataset/`.
 
 `train_sr3.py` uses CUDA when it is available, unless you pass `--device`. The land-use classifier inside `step6_report.py` ran on CPU for the tracked report, and that run is fine on CPU. The first time a scoring script computes LPIPS it downloads AlexNet weights if they are not cached.
 
