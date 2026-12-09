@@ -1,0 +1,251 @@
+\documentclass[sigconf,nonacm]{acmart}
+
+\title{Class-Conditioned Diffusion Upscaling of Aerial Imagery}
+
+\author{Sawyer Byrd, Taner Bulbul, and Jude Baffoe-Bonnie}
+\affiliation{%
+  \institution{MSML 612 Deep Learning Project\\
+    \url{https://github.com/sbyrd-umd/MSML612-Diffusion-Upscaling/tree/step6-phase1}}
+  \country{}
+}
+\renewcommand{\shortauthors}{Byrd, Bulbul, and Baffoe-Bonnie}
+
+\begin{abstract}
+Coarse overhead imagery can hide roads, small buildings, and field boundaries that matter for land-use mapping, while acquiring sharper imagery is costly and may not be possible. We study 4x single-image super-resolution on UC Merced aerial scenes by adapting the SR3 conditional diffusion formulation and adding a 21-class land-use embedding. The experiment uses 2,056 RGB images, a fixed stratified train/validation/test split, and synthetic bicubic degradation. We compare class-conditioned and independently trained class-free SR3 against bicubic interpolation and a three-layer SRCNN using the same 311 held-out images and 128x128 center crops. Class-conditioned SR3 obtains 23.05 dB PSNR, 0.526 SSIM, and 0.347 LPIPS; SRCNN obtains 25.91 dB, 0.717, and 0.360, respectively. SR3 improves LPIPS over bicubic (0.456) but loses 2.86 dB PSNR to SRCNN and has lower SSIM. Removing the class embedding improves PSNR, SSIM, and LPIPS in this run, while a custom classifier gives the conditioned model a small accuracy advantage. A separate pretrained ResNet-18 probe instead favors bicubic over both SR3 outputs. These results show a perceptual-versus-pixel trade-off, not a general benefit from class conditioning. Because degradation is synthetic and outputs may invent detail, real sensor-paired evaluation remains necessary.
+\end{abstract}
+
+\keywords{super-resolution, diffusion models, aerial imagery, land use}
+
+\begin{document}
+\maketitle
+
+\section{Problem Statement}
+Land-use mapping depends on visual evidence at scales that coarse imagery may not preserve. A narrow road, building footprint, or field boundary can occupy only a fraction of a low-resolution pixel. Sentinel-2 provides free, broad-coverage observations at 10 m per pixel, whereas the UC Merced aerial scenes used here are approximately 0.3 m per pixel. New high-resolution collection is expensive and may be unavailable for a place or date of interest. Super-resolution offers a way to construct a sharper candidate from existing imagery, but it cannot recover evidence that the input never measured.
+
+This work asks whether a conditional diffusion model can produce useful 4x reconstructions of overhead scenes, and whether a land-use label helps the model choose plausible texture. A runway and a forest have different characteristic appearances, so scene class is a potentially relevant prior. The same prior can also mislead: an incorrect label may encourage a confident texture that is inconsistent with the scene. We therefore compare a class-conditioned model with a separately trained class-free model and treat classification accuracy as a probe rather than as proof that generated pixels are spatially correct.
+
+Our contribution is an adaptation and controlled evaluation, not a new diffusion architecture. We implement residual SR3 on UC Merced, use the same fixed data split for the learned and non-learned baselines, and report pixel, structural, perceptual, and classifier measurements on aligned held-out crops. The evaluation exposes a trade-off: the conditioned model improves LPIPS over bicubic and raises accuracy for one custom classifier, but it falls short of SRCNN in PSNR and SSIM. The class-free model is better on several image metrics in this run, while a second classifier probe ranks the methods differently.
+
+\section{Related Work}
+\subsection{Reconstruction and perceptual super-resolution}
+SRCNN established a compact learned baseline that maps a bicubic-upsampled low-resolution image to a restored image using three convolutional layers \cite{dong2016}. Its pixel-regression objective is useful when outputs should remain close to the reference, but squared-error optimization can favor a conservative average when several high-frequency explanations are plausible. Generative adversarial approaches such as SRGAN and ESRGAN target perceptual sharpness with adversarial and feature-based objectives \cite{ledig2017,wang2018}. They demonstrate that visual realism and pixel fidelity need not rank methods identically. We therefore include SRCNN as a reproducible learned baseline and report more than a single pixel metric.
+
+\subsection{Conditional diffusion and image restoration}
+Denoising diffusion probabilistic models learn to reverse a sequence of noise additions by predicting the noise associated with a sampled timestep \cite{ho2020}. DDIM provides a deterministic sampling trajectory that can use fewer steps than the original Markov chain \cite{song2021}. SR3 applies this formulation to super-resolution: the noisy candidate and an upsampled low-resolution condition are supplied to a U-Net that predicts noise \cite{saharia2022}. Our network follows this design but diffuses a scaled residual over the bicubic condition, then reconstructs the output by adding the denoised residual back to that condition. The training code starts from the public PyTorch SR3 loop released by Janspiry \cite{janspiry2021}. We keep its forward noising process, U-Net, concatenation of the upsampled low-resolution image, and noise-prediction loss, and we adapt the loader, the residual target, and the optional land-use embedding to this aerial task.
+
+Class conditioning is a standard way to make generative models respond to semantic labels. Classifier-free guidance typically trains one model with and without conditions, then combines the predictions at inference \cite{ho2022}. Our class-free comparison is different: it is a separate model trained without the class embedding, and we do not apply classifier-free guidance. This matched ablation isolates a change in input conditioning under one run, but it does not establish that label conditioning is beneficial across random seeds or datasets.
+
+The SR3 formulation was demonstrated on natural-image super-resolution, where the model can iteratively refine an output while the low-resolution image remains available as a condition \cite{saharia2022}. This makes it a reasonable starting point for our controlled aerial experiment, but it does not remove domain shift. Overhead scenes contain repeated man-made patterns, small objects, and top-down textures that differ from many natural-image benchmarks. We preserve the conditional denoising structure and change the input domain and optional semantic signal; we do not claim that the resulting model is a new generative method.
+
+Latent diffusion reduces computation by performing diffusion in an encoded representation rather than directly over full-resolution pixels \cite{rombach2022}. It is a relevant scaling direction for larger aerial tiles, but it changes the learned representation and would require a separate controlled experiment. Our pixel-space U-Net is intentionally kept small enough for a course project while exposing the inputs, channel widths, crop size, and sampling schedule used in the current result.
+
+\subsection{Remote-sensing data and evaluation}
+UC Merced was introduced for aerial land-use recognition and provides 21 scene categories, rather than registered low-/high-resolution training pairs \cite{yang2010}. We synthesize pairs from its 256x256 RGB images, which makes the experiment controlled but less realistic than an operational satellite pipeline. WorldStrat provides a complementary remote-sensing setting with paired Sentinel-2 and higher-resolution SPOT imagery and reports super-resolution baselines \cite{cornebise2022}. Such data introduce real sensor, alignment, and spectral differences absent from our bicubic degradation. Our study should therefore be read as a single-image method comparison on a synthetic benchmark, not as evidence of state-of-the-art performance on real satellite imagery.
+
+PSNR and SSIM quantify pixel and local-structure agreement, whereas LPIPS compares deep features and is intended to correlate more closely with perceptual similarity \cite{zhang2018}. None alone captures geographic correctness. We add two frozen land-use classification probes to examine whether scene categories remain recognizable, while explicitly reporting their disagreement as a limitation of classifier-based evaluation.
+
+\section{Data and Super-Resolution Task}
+\subsection{Dataset and split}
+The data are RGB images from the UC Merced Land Use collection. Of the original 2,100 images, 44 images that are not 256x256 are excluded, leaving 2,056 images across 21 classes. A class-stratified split with seed 612 assigns 1,434 images to training, 311 to validation, and 311 to testing. The split is stored in dataset/split.json and reused for all model comparisons. No image is intentionally moved between partitions when training or evaluating another method.
+
+For each retained target image, the pair-generation pipeline bicubic-downsamples the 256x256 image to 64x64 and bicubic-upsamples that input to 256x256. The low-resolution image is the 4x input; the upsampled image is the condition and the direct interpolation baseline; the original is the target. For a rough spatial interpretation, a 4x degradation of a 0.3 m source corresponds to about 1.2 m sampling. It does not simulate Sentinel-2's 10 m sampling or its sensor blur, registration error, or spectral response.
+
+\subsection{Training and scored regions}
+The residual SR3 models train and validate on 128x128 crops from the 256x256 condition-target pairs. Training crops use random windows; horizontal flips and rotations by 90 degrees are applied identically to the condition and target. Validation and test examples are not augmented. At evaluation, the paired diffusion models and all compared output-target pairs use the same 128x128 center crop. Bicubic and SRCNN process the full 256x256 frame before the crop is applied, preserving the SRCNN input pipeline while matching the scored pixels.
+
+\begin{table}[t]
+\caption{Fixed class-stratified data split used for the reported Phase 1 experiment.}
+\label{tab:split}
+\begin{tabular}{lrrl}
+\toprule
+Partition & Images & Fraction & Use \\
+\midrule
+Training & 1,434 & 69.7\% & Parameter fitting \\
+Validation & 311 & 15.1\% & Checkpoint selection \\
+Test & 311 & 15.1\% & Final comparison \\
+Total retained & 2,056 & 100\% & 21 classes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Task definition and comparison controls}
+Let y denote a 256x256 RGB target image, let D be bicubic downsampling by four, and let U be bicubic upsampling by four. The model input is x=D(y), with spatial size 64x64; the condition is c=U(x), with spatial size 256x256. The reconstruction problem is to estimate y from x and, for the conditioned model, a land-use label k. The input does not contain the high-frequency pixels removed by D, so the inverse is underdetermined: multiple plausible images can map to the same low-resolution observation. The target is therefore a reference for a controlled synthetic experiment, not a uniquely recoverable answer.
+
+The comparison controls for the most direct sources of confounding. Every method uses the same saved image split and the same bicubic degradation. Learned methods see only training images during fitting; validation images select the retained checkpoints, and test images are held for final scoring. The class-free SR3 uses the same architecture and training settings as the conditioned version except that the label embedding is not added. Bicubic requires no training. The SRCNN sees the full upsampled frame; the final center crop is applied only after prediction. The diffusion models operate on 128x128 crops because this is the scored training configuration.
+
+\subsection{Data assumptions and augmentation}
+The class label is the dataset's scene category, obtained from the UC Merced class organization. It is available as metadata for every example and is supplied directly to the conditioned network at both training and test time. This is a deliberate assumption of the experiment, not a predicted label. A practical system would need an upstream classifier, a human annotation, or a fallback that operates without the label. Each of those choices can introduce errors or additional compute and should be evaluated separately.
+
+Only the SR3 training loader applies random horizontal reflection and 90-degree rotations, and it applies each transform identically to the condition and target so pixel correspondence is retained. These transformations are appropriate for the orientation of overhead scenes, where north-up alignment is not encoded in the class label. The SRCNN baseline is trained without these augmentations; its architecture and optimization are kept close to the standard three-layer baseline rather than changed to match every SR3 training detail. This is a residual fairness consideration when interpreting small differences between learned methods.
+
+The class-stratified split supports comparison across the 21 labels, but it is not a geographic or sensor-domain holdout. The test set estimates performance on held-out examples from this dataset and this synthetic degradation. It does not estimate transfer to a new country, collection campaign, season, or imaging instrument. A later real-data study should split by geography or acquisition group where those identifiers are available, rather than relying only on image-level randomization.
+
+\section{Architecture and Significance}
+\subsection{System architecture}
+The pipeline first constructs the 64x64 low-resolution input, its 256x256 bicubic condition, and the original target. The bicubic condition is evaluated directly and passed to SRCNN. For SR3, the condition is center-cropped to 128x128 and concatenated channel-wise with a noisy three-channel residual. The U-Net receives a timestep embedding and, in the conditioned model, a 21-class land-use embedding. It predicts three noise channels. DDIM iteratively refines the residual; the final reconstruction is the condition plus twice the denoised residual, clipped to the valid RGB range. Figure 1 summarizes the scored path.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth,height=0.34\textheight,keepaspectratio]{figures/image1.png}
+\caption{Residual SR3 inference and conditioning path. The class-free ablation omits the land-use embedding; both models use the same bicubic condition and sampling configuration.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Bicubic and SRCNN baselines}
+Bicubic interpolation performs no learned restoration and serves as the simplest reference. SRCNN operates on the upsampled RGB condition with three convolutional layers: a 9x9 convolution from 3 to 64 channels with ReLU, a 1x1 convolution from 64 to 32 channels with ReLU, and a 5x5 convolution from 32 to 3 channels without an output activation. Padding keeps the spatial resolution at 256x256. The model is trained using pixel MSE and Adam at learning rate 0.001, batch size 8, for 50 epochs; the validation PSNR selects the checkpoint. SRCNN training does not use the SR3 pair augmentations.
+
+\subsection{Class-conditioned residual SR3}
+The scored U-Net has base width 64 and channel widths 64, 128, 256, and 512. Each resolution stage uses two residual blocks; average pooling downsamples and nearest-neighbor upsampling followed by skip concatenation reconstructs the spatial map. Self-attention is applied at the bottleneck. The input convolution receives six channels (three condition plus three noisy residual), and the output convolution predicts three noise channels. The timestep embedding has dimension 256. For the conditioned run, a learned 21-class embedding of the same dimension is added to the timestep representation used by residual blocks. The scored U-Net has 17,947,971 parameters.
+
+All pixels are scaled to [-1, 1] inside the model. With residual training enabled, the target being diffused is r=(target-condition)/2. At a sampled training timestep t, Gaussian noise is added according to the cumulative noise schedule, and the U-Net is optimized to predict that noise. A min-SNR-weighted mean-squared noise loss uses gamma 5. The schedule has 200 training steps and linearly spans beta values 0.0005 to 0.1. Adam uses learning rate 0.0002; training runs for 20 epochs with batch size 2 and gradient accumulation of 8. An exponential moving average of weights (decay 0.999 with early-step warmup) is sampled every five epochs on a fixed validation probe; the checkpoint with the best probe PSNR is retained.
+
+The class-free ablation is a fresh, separately trained model with the same architecture, data split, crop, noise schedule, loss, optimizer, epoch count, and sampler. Its forward pass does not add the class embedding. It is not created by resuming the conditioned checkpoint, and it is not classifier-free guidance. The comparison therefore changes the presence of the label signal while keeping the main recipe fixed.
+
+\subsection{Noise objective and optimization}
+For a normalized residual r and a timestep t, the forward process constructs a noisy residual r\_t=sqrt(alpha\_bar\_t)r+sqrt(1-alpha\_bar\_t)epsilon, where epsilon is unit Gaussian noise and alpha\_bar\_t is the cumulative product of (1-beta\_s) through step t. The network predicts epsilon\_theta([c,r\_t],t,k), where brackets denote channel concatenation, c is the bicubic condition crop, and k is the class index when conditioning is enabled. The training objective is a weighted noise-prediction MSE:
+
+L = E[t,r,epsilon] [ w\_t ||epsilon - epsilon\_theta([c,r\_t],t,k)||\textasciicircum\{\}2 ],
+
+with w\_t=min(SNR\_t,5)/SNR\_t and SNR\_t=alpha\_bar\_t/(1-alpha\_bar\_t). This weighting limits the contribution of very high-SNR, nearly clean steps while keeping the weight at one when SNR\_t is at or below five. The linear beta schedule scales the familiar 1,000-step endpoints to the 200-step configuration, yielding beta\_1=0.0005 and beta\_200=0.1. The loss target is noise, not the clean RGB image and not a direct texture residual.
+
+\begin{table}[t]
+\caption{Main model settings for the final comparison.}
+\label{tab:settings}
+\begin{tabular}{lll}
+\toprule
+Setting & SRCNN & SR3 variants \\
+\midrule
+Training target & RGB target & (target-condition)/2 \\
+Input/crop & 256x256 frame & 128x128 crop \\
+Optimizer & Adam, 0.001 & Adam, 0.0002 \\
+Epochs / batch & 50 / 8 & 20 / 2; accum. 8 \\
+Diffusion / sampler & Not applicable & 200 / 50 DDIM \\
+Conditioning & Bicubic RGB & Bicubic + optional class \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Sampling}
+Test-time sampling uses one deterministic DDIM chain per image, with 50 steps and eta=0; the random seed is 612. The U-Net predicts noise at each selected timestep, and DDIM updates the residual estimate. After mapping the residual back from the model's normalized range, the final RGB prediction is condition+2r and is clipped to [0,1]. One draw per test image is used for the principal table. The separate eight-draw validation probe is not mixed into test metrics.
+
+In the residual parameterization, the final sample is not interpreted as an unconstrained replacement image. The condition provides the low-frequency scene layout at every denoising step and in the reconstruction formula. This design can encourage the output to remain anchored to the interpolation, but it does not mathematically guarantee that every edge stays aligned. A diffusion model can still create or shift high-frequency structures, which is why qualitative inspection and geometric evaluation remain important.
+
+\section{Experimental Protocol}
+\subsection{Metrics and test protocol}
+All reported Phase 1 image metrics use 311 held-out test images and the 128x128 center crop. PSNR is reported in dB and SSIM measures local structure; higher is better for both. LPIPS uses the AlexNet feature backbone; lower indicates greater feature similarity. Predictions are clipped to the valid image range before scoring. We report the sample mean and population standard deviation across test images. These are per-image spreads, not confidence intervals over independent training runs.
+
+The main table compares bicubic, SRCNN, class-free SR3, and class-conditioned SR3. All share the same split and scored crop. The SRCNN checkpoint is selected on validation data. The diffusion rows use the retained EMA checkpoint and one seeded 50-step DDIM sample for every test image. The test set is not used to select checkpoints.
+
+\subsection{Classifier probes}
+The primary land-use probe is a custom CNN with four convolutional stages of 32, 64, 128, and 128 channels and a final linear classifier. It is trained only on real 128x128 high-resolution training crops for 20 epochs using Adam, learning rate 0.001, and seed 612, then frozen before scoring. Its test accuracy on ground truth is 55.3\%, which is an important reference for its limited generalization. A separate probe fine-tunes an ImageNet ResNet-18 on the same real 128x128 training crops for 20 epochs (Adam, learning rate 0.0001, batch size 8, seed 612). The kept checkpoint is the epoch with the best validation accuracy, epoch 20, at 92.3\% (287/311). The network is then frozen before test scoring.
+
+The conditioned SR3 receives the true land-use class at test time. Its classifier score thus measures compatibility with a label supplied to the model, not independent evidence that the image contains a correctly located road, building, or other object. The two classifiers are reported separately because their rankings disagree.
+
+\subsection{Implementation and run artifacts}
+The training and evaluation programs are implemented in Python with PyTorch. Pillow creates the bicubic pairs; NumPy and scikit-image support metric calculations; LPIPS supplies the AlexNet perceptual distance; Matplotlib generates the visual panel. The ResNet-18 probe in Table 4 was trained and scored with torchvision 0.29.2 and PyTorch 2.15.0 on CPU. This environment record describes the classifier probe and should not be read as a claim that the diffusion models were trained on that CPU environment. The library versions that wrote Table 3 are recorded in dataset/results/step6/bicubic\_test\_metrics.json and srcnn\_test\_metrics.json: Python 3.13.1, NumPy 2.5.1, Pillow 11.2.1, scikit-image 0.26.0, PyTorch 2.15.0, and lpips 0.1.4 with the AlexNet backbone. Those packages are installed from dataset/requirements-step2.txt (NumPy, Matplotlib, Pillow 9.1 or newer, scikit-image, PyTorch, torchvision, and lpips). Pillow builds the bicubic pairs, scikit-image computes PSNR and SSIM, and lpips computes the perceptual distance. The custom classifier behind the first column of Table 4 was scored on Windows 11 (10.0.26200) on CPU. The reported SR3 checkpoints were trained on a laptop NVIDIA GeForce RTX 4060. Training uses CUDA when it is available.
+
+Table 3 is regenerated from the dataset/ directory by the test commands in RUNNING.md. evaluate\_bicubic\_srcnn.py scores bicubic upsampling and SRCNN on the 128 center crop of the test split. evaluate\_sr3.py draws one 50-step DDIM sample per test image from each residual checkpoint. step6\_report.py trains the frozen custom classifier, writes the panel, and writes phase1.md. The scripts import one another as local modules, so the commands are run from dataset/. Checkpoints are gitignored. The saved metric files, phase1.md, and the panel can be read without the weights.
+
+\section{Evaluation Results}
+\subsection{Quantitative image metrics}
+\begin{table}[t]
+\caption{Held-out test metrics on 128x128 center crops (mean $\pm$ population SD).}
+\label{tab:metrics}
+\begin{tabular}{lccc}
+\toprule
+Method & PSNR (dB) & SSIM & LPIPS \\
+\midrule
+Bicubic & $25.03\pm4.63$ & $0.673\pm0.139$ & $0.456\pm0.139$ \\
+SRCNN & $25.91\pm4.53$ & $0.717\pm0.132$ & $0.360\pm0.149$ \\
+SR3, class-free & $23.40\pm3.09$ & $0.567\pm0.097$ & $0.329\pm0.109$ \\
+SR3, class-conditioned & $23.05\pm3.19$ & $0.526\pm0.098$ & $0.347\pm0.109$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+SRCNN leads the pixel and structure metrics: its PSNR is 0.88 dB higher than bicubic and its SSIM is 0.044 higher. Conditioned SR3 improves LPIPS over bicubic by 0.109 and over SRCNN by 0.013; class-free SR3 has a still lower LPIPS of 0.329. However, the conditioned model's PSNR is 2.86 dB below SRCNN and its SSIM is 0.191 lower. It therefore does not meet the project's original criterion that perceptual and classifier gains occur with PSNR within 1 dB of SRCNN.
+
+Against bicubic alone, conditioned SR3 loses 1.98 dB PSNR and 0.147 SSIM while lowering LPIPS by 0.109. Against SRCNN, it is 2.86 dB lower in PSNR and 0.191 lower in SSIM while lowering LPIPS by 0.013. The class-free model is 2.51 dB below SRCNN, 0.150 lower in SSIM, and 0.031 lower in LPIPS. The broad per-image spreads in Table 3 show substantial heterogeneity across scenes, but without per-class statistical tests we do not infer which land covers account for the aggregate differences.
+
+The LPIPS ordering is not equivalent to a universal perceptual ranking. LPIPS uses a learned feature network and does not know which roads, markings, or buildings must remain aligned. A model may lower feature distance by producing familiar texture while changing exact geometry. For map creation, the output should therefore be treated as a candidate visualization that requires independent evidence, rather than a replacement for measured high-resolution imagery.
+
+\subsection{Effect of class conditioning}
+The class-free model scores 0.35 dB higher PSNR, 0.041 higher SSIM, and 0.018 lower LPIPS than the conditioned model. In the custom CNN, conditioning yields six more correct predictions on 311 test crops (54.3\% versus 52.4\%, a 1.9 percentage-point difference). This modest probe change accompanies worse image metrics and comes from a single training run, so it is not evidence of a robust improvement. The ablation does not support a general claim that providing the class improves reconstructed image quality.
+
+\begin{table}[t]
+\caption{Top-1 land-use accuracy on the same 311 test crops.}
+\label{tab:clf}
+\begin{tabular}{lcc}
+\toprule
+Input & Custom CNN & ResNet-18 probe \\
+\midrule
+Ground truth & 55.3\% (172/311) & 92.0\% (286/311) \\
+Bicubic & 40.2\% (125/311) & 77.8\% (242/311) \\
+SR3, conditioned & 54.3\% (169/311) & 67.5\% (210/311) \\
+SR3, class-free & 52.4\% (163/311) & 70.7\% (220/311) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The classifier choice materially changes the interpretation. The custom CNN ranks both SR3 variants above bicubic, whereas the ResNet-18 probe ranks SRCNN (82.6\%, 257/311) and bicubic (77.8\%, 242/311) above either SR3 output (70.7\% class-free and 67.5\% conditioned). Neither probe reaches its ground-truth accuracy on generated images. The measurements should be described as classifier-dependent probes, not as proof that diffusion improves semantic correctness.
+
+The custom CNN is substantially less accurate on real test images than the ResNet-18 probe (55.3\% versus 92.0\%), so its output scores are bounded by a weaker evaluator. Conversely, the ResNet-18 probe fine-tunes every parameter of an ImageNet initialization on the same training crops. These probes are not interchangeable, and neither is a calibrated measure of geographic fidelity. The large gap between their rankings is itself a result: semantic consistency conclusions depend on the evaluation model and should not be summarized as a single definitive accuracy metric.
+
+\subsection{Qualitative comparison}
+Figure 2 shows one held-out example from each of three land-use classes, with the low-resolution input, bicubic interpolation, SRCNN, conditioned SR3, and target. These examples make visible the intended trade-off: learned methods can sharpen or add texture, but fine markings and boundaries are not always reproduced faithfully. A plausible texture is not equivalent to observed detail, and a small panel cannot establish average performance.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth,height=0.38\textheight,keepaspectratio]{figures/image2.png}
+\caption{Test-set examples from runway, storage tanks, and baseball diamond. Each row shows the aligned low-resolution view, bicubic, SRCNN, conditioned SR3, and ground truth.}
+\label{fig:panel}
+\end{figure*}
+
+\subsection{Summary against the predeclared Phase 1 bar}
+The Phase 1 target was for conditioned SR3 to beat bicubic on LPIPS and on the frozen custom classifier, while keeping PSNR within 1 dB of SRCNN. The LPIPS and custom-classifier conditions are met: LPIPS is 0.347 versus 0.456 and accuracy is 54.3\% versus 40.2\%. The PSNR condition is not met: conditioned SR3 is 2.86 dB below SRCNN. SSIM is also lower than both bicubic and SRCNN. The criteria are therefore only partially met, and the conclusion should not be stated as an overall success.
+
+\subsection{Comparison with recent remote-sensing diffusion methods}
+Two recent remote-sensing diffusion upscalers are close enough to this design to compare, and different enough that their published scores are not a ranking against Table 3. GeoAwareDiffSR conditions a pretrained diffusion model on geospatial maps \cite{yang2025}. Jiang, Shao, and Ding add an edge-guidance strategy so that boundaries are an explicit target of diffusion super-resolution \cite{jiang2026}. We did not reimplement either model. Each number cited from those papers was measured by its authors on that paper's own images, scale, and degradation.
+
+GeoAwareDiffSR keeps a frozen Stable Diffusion backbone and trains LoRA adapters plus cross-attention so the reconstruction can use elevation, land cover, acquisition month, and SAR along with the low-resolution image \cite{yang2025}. The pairs are real 30 m Landsat-8 images and 10 m Sentinel-2 images, a 3x scale, rather than a synthetic 4x bicubic shrink of an aerial photo. On that benchmark the authors report 32.63 dB PSNR and 0.84 SSIM for RGB. In the same RGB table, bicubic interpolation scores 20.03 dB and SRCNN scores 23.84 dB. Those baselines sit far below our bicubic and SRCNN numbers because the sensor gap is real and the scenes are different. The 32.63 dB result is therefore not a 9 dB improvement over the 23.05 dB in Table 3. The useful comparison is the conditioning. This project passes one of 21 scene labels into a U-Net trained from scratch, and removing that label improved PSNR, SSIM, and LPIPS. GeoAwareDiffSR passes several registered maps into a model that already carries a natural-image prior, and the authors' ablations attribute multi-decibel RGB gains to those maps, especially once SAR is added. The difference is how much prior is supplied and whether the backbone is pretrained.
+
+Jiang, Shao, and Ding apply diffusion super-resolution to remote-sensing imagery with an edge-guidance strategy aimed at boundaries, roads, buildings, and other geometric structure \cite{jiang2026}. Our sampler has no edge map and no edge loss. The residual link only adds the denoised residual back onto the bicubic condition. Table 3 is what that choice produced: class-conditioned SR3 is 2.86 dB below SRCNN in PSNR and 0.191 lower in SSIM, while LPIPS improves. Figure 2 shows the same split on individual scenes. Runway markings and tank edges in the SR3 column do not stay as faithful to the target as the SRCNN column. Edge guidance is aimed at that error. Anchoring the sample to a bicubic image is a weaker form of the same idea, and on this test set it was not enough to match the pixel-regression baseline.
+
+\section{Limitations and Future Scope}
+The results distinguish perceptual feature similarity from pixel and structural agreement. Conditioned SR3 improves LPIPS against bicubic, but its PSNR and SSIM are lower; SRCNN remains the strongest method by PSNR and SSIM. This is consistent with the fact that generative reconstruction can propose sharper high-frequency content that does not match the particular reference. For applications where measurements or map geometry matter, visually convincing output alone is insufficient. The classifier disagreement further cautions against using one semantic score as a quality verdict.
+
+\subsection{Interpretation of the ablation}
+A class embedding can supply a prior about scene appearance, but this experiment does not show that the prior is aligned with the missing image evidence. The conditioned model is slightly more accurate than the class-free model on the custom CNN: six more correct predictions (169 versus 163). On the ResNet-18 probe the class-free model is ahead by ten images (220 versus 210). Both gaps are small relative to the 311-image test set, and the two configurations are each represented by one training run. Without repeated seeds, a paired uncertainty analysis, or a model that receives incorrect labels in a controlled stress test, we cannot attribute these small differences to a reliable causal gain from conditioning.
+
+The class-free model's stronger PSNR, SSIM, and LPIPS in this run is also not proof that labels are harmful in general. Random initialization, optimization trajectory, checkpoint selection on a finite validation probe, and the small dataset can all affect the comparison. The intended ablation controls the training recipe, not every stochastic source. A stronger follow-up would train several paired seeds, report per-seed test metrics, compare confidence intervals for paired image differences, and evaluate both correct and deliberately corrupted class labels. The present evidence supports only a limited statement about these two trained checkpoints.
+
+\subsection{Threats to validity}
+Construct validity is limited by the choice of metrics. PSNR and SSIM reward agreement with one reference, while LPIPS summarizes learned visual features and may not penalize a displaced road or invented marking as strongly as a map-making task requires. The two classifiers measure recognition on 128x128 crops, not localization, segmentation, or downstream map accuracy. Their different test accuracy and model rankings make classifier-based conclusions particularly sensitive to probe selection.
+
+Internal validity is limited by the small number of model runs. The test image set is fixed, but the training process and diffusion generation are stochastic; a single seed and one draw do not estimate their variance. SR3 checkpoint choice uses a fixed eight-image validation probe, which may not represent every class or image difficulty. The separate ResNet probe is useful as a robustness check but was not part of the original Phase 1 success rule. We report it separately rather than selecting whichever classifier makes the model appear stronger.
+
+External validity is limited by the synthetic and single-source dataset. Downsampling a sharp aerial image with bicubic filtering creates a clean, spatially aligned pair; real satellite images can be blurred, noisy, misregistered, temporally mismatched, or multispectral. The class taxonomy and imagery distribution may not cover other geographies. Consequently, the measured numbers should not be extrapolated to Sentinel-2 or to operational land-use mapping without evaluation on real sensor pairs.
+
+Before that real-pair study, the same UC Merced split can test a combined model: use the trained SRCNN output as the upscaled condition for SR3, and diffuse the residual around that prediction instead of around the bicubic upsample. SRCNN is the stronger pixel anchor on this test set (25.91 dB PSNR and 0.717 SSIM), so the diffusion stage would be asked to add high-frequency texture rather than to rebuild structure from a blurry interpolation. That run should keep the fixed split, the 128 center crop, seed 612, and one 50-step sample per image, with the class embedding both on and off. Future work should first evaluate on registered real low-/high-resolution pairs such as WorldStrat, with clear geographic separation and sensor-aware preprocessing. Multiple training seeds and multiple draws per image would quantify run and sampling variability. A model trained with label dropout or a predicted-label pipeline could test realistic conditioning, while edge-alignment and downstream mapping evaluations could complement image metrics. Larger crops or latent diffusion may reduce memory constraints, but should be pursued only after the synthetic-to-real gap and geometric faithfulness are measured.
+
+\section{Reproducibility}
+The code repository is \url{https://github.com/sbyrd-umd/MSML612-Diffusion-Upscaling/tree/step6-phase1}. Setup and the command list are in RUNNING.md. From dataset/, python reproduce\_phase1.py reruns the test scores and both probes and checks them against the tracked JSON. From dataset/, the install file is requirements-step2.txt, That command rescores the held-out test split that Table 3 reports. Retraining uses the same directory: prepare\_ucmerced.py writes the seed-612 split, train\_srcnn.py trains the baseline, and the two train\_sr3.py commands in RUNNING.md train the 20-epoch residual models at a 128 crop, base 64, and 200 diffusion steps, with the class embedding left off for the ablation. Checkpoints are not stored in git. The metric JSON files, phase1.md, and the panel are in the repository and can be read without retraining. Sampling again requires the weight files. The weight files are checkpoints/srcnn\_best.pt, checkpoints/sr3\_residual.pt, and checkpoints/sr3\_residual\_noclass.pt.
+
+\section{Conclusion}
+In summary, class-conditioned SR3 is a plausible generative adaptation for 4x aerial-image upscaling, but this experiment does not show that the class embedding improves overall reconstruction. The conditioned model improves LPIPS over bicubic and slightly raises one custom classifier's accuracy, while SRCNN leads PSNR and SSIM, the class-free SR3 leads the conditioned model on the three image metrics, and a pretrained ResNet probe favors bicubic. These mixed results and the synthetic data protocol motivate real-pair evaluation and more careful uncertainty analysis before practical use.
+
+\section{Contributions}
+Sawyer Byrd prepared the UC Merced split, trained and scored the SR3 models in Table 3, and wrote the run guide.
+
+Taner Bulbul implemented the SRCNN baseline, the shared PSNR and SSIM metrics, and the Step 2 evaluation. He also wrote the ResNet-18 probe. The ResNet column in Table 4 is a 128-crop run of that probe on the Phase 1 samples, not his separate full-frame Colab study.
+
+Jude Baffoe-Bonnie wrote the initial SR3 model, training loop, and evaluation script, including class conditioning. The scored checkpoints extend that code.
+
+\section{AI Usage}
+We used AI tools while building the project and preparing the written and slide material. They were used to fix bugs, review the code for critical issues and missed components, to create structured outlines for the interim report, the final report, and the slides, running grammar and flow passes on the paper and slides we wrote, aggregating material for the research, finding/formating sources, and to stand up the demo into a presentable format. Every AI suggestion that we kept was vigorously checked against the code and our results, compared with public implementations, or checked against our own knowledge of the methods. No reported number, citation, or code change was accepted from an AI response without that check.
+
+\clearpage
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+
+\end{document}
