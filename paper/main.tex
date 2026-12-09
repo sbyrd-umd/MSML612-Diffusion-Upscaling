@@ -102,11 +102,11 @@ All pixels are scaled to [-1, 1] inside the model. With residual training enable
 The class-free ablation is a fresh, separately trained model with the same architecture, data split, crop, noise schedule, loss, optimizer, epoch count, and sampler. Its forward pass does not add the class embedding. It is not created by resuming the conditioned checkpoint, and it is not classifier-free guidance. The comparison therefore changes the presence of the label signal while keeping the main recipe fixed.
 
 \subsection{Noise objective and optimization}
-For a normalized residual r and a timestep t, the forward process constructs a noisy residual r\_t=sqrt(alpha\_bar\_t)r+sqrt(1-alpha\_bar\_t)epsilon, where epsilon is unit Gaussian noise and alpha\_bar\_t is the cumulative product of (1-beta\_s) through step t. The network predicts epsilon\_theta([c,r\_t],t,k), where brackets denote channel concatenation, c is the bicubic condition crop, and k is the class index when conditioning is enabled. The training objective is a weighted noise-prediction MSE:
-
-L = E[t,r,epsilon] [ w\_t ||epsilon - epsilon\_theta([c,r\_t],t,k)||\textasciicircum\{\}2 ],
-
-with w\_t=min(SNR\_t,5)/SNR\_t and SNR\_t=alpha\_bar\_t/(1-alpha\_bar\_t). This weighting limits the contribution of very high-SNR, nearly clean steps while keeping the weight at one when SNR\_t is at or below five. The linear beta schedule scales the familiar 1,000-step endpoints to the 200-step configuration, yielding beta\_1=0.0005 and beta\_200=0.1. The loss target is noise, not the clean RGB image and not a direct texture residual.
+For a normalized residual $r$ and a timestep $t$, the forward process constructs a noisy residual $r_t=\sqrt{\bar\alpha_t}\,r+\sqrt{1-\bar\alpha_t}\,\epsilon$, where $\epsilon$ is unit Gaussian noise and $\bar\alpha_t$ is the cumulative product of $(1-\beta_s)$ through step $t$. The network predicts $\epsilon_\theta([c,r_t],t,k)$, where brackets denote channel concatenation, $c$ is the bicubic condition crop, and $k$ is the class index when conditioning is enabled. The training objective is a weighted noise-prediction MSE:
+\begin{equation}
+L = \mathbb{E}_{t,r,\epsilon}\bigl[w_t \lVert\epsilon - \epsilon_\theta([c,r_t],t,k)\rVert^2\bigr],
+\end{equation}
+with $w_t=\min(\mathrm{SNR}_t,5)/\mathrm{SNR}_t$ and $\mathrm{SNR}_t=\bar\alpha_t/(1-\bar\alpha_t)$. This weighting limits the contribution of very high-SNR, nearly clean steps while keeping the weight at one when $\mathrm{SNR}_t$ is at or below five. The linear beta schedule scales the familiar 1,000-step endpoints to the 200-step configuration, yielding $\beta_1=0.0005$ and $\beta_{200}=0.1$. The loss target is noise, not the clean RGB image and not a direct texture residual.
 
 \begin{table}[t]
 \caption{Main model settings for the final comparison.}
