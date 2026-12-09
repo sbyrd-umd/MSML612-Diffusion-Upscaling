@@ -3,4 +3,5 @@ matplotlib
 pillow>=9.1
 scikit-image
 torch
+torchvision
 lpips

@@ -1,0 +1,77 @@
+{
+  "architecture": "resnet18",
+  "pretrained_weights": "IMAGENET1K_V1",
+  "trainable": "all parameters",
+  "crop": 128,
+  "epochs": 20,
+  "best_epoch": 20,
+  "batch_size": 8,
+  "learning_rate": 0.0001,
+  "seed": 612,
+  "trained_on": "real high-resolution training images, center crop, then frozen",
+  "train_images": 1434,
+  "validation_images": 311,
+  "validation_accuracy": 0.9228295819935691,
+  "test_images": 311,
+  "split": "test",
+  "class_count": 21,
+  "class_names": [
+    "agricultural",
+    "airplane",
+    "baseballdiamond",
+    "beach",
+    "buildings",
+    "chaparral",
+    "denseresidential",
+    "forest",
+    "freeway",
+    "golfcourse",
+    "harbor",
+    "intersection",
+    "mediumresidential",
+    "mobilehomepark",
+    "overpass",
+    "parkinglot",
+    "river",
+    "runway",
+    "sparseresidential",
+    "storagetanks",
+    "tenniscourt"
+  ],
+  "accuracies": {
+    "ground_truth": {
+      "correct": 286,
+      "count": 311,
+      "accuracy": 0.9196141479099679
+    },
+    "bicubic": {
+      "correct": 242,
+      "count": 311,
+      "accuracy": 0.7781350482315113
+    },
+    "srcnn": {
+      "correct": 257,
+      "count": 311,
+      "accuracy": 0.8263665594855305
+    },
+    "sr3": {
+      "correct": 210,
+      "count": 311,
+      "accuracy": 0.6752411575562701
+    },
+    "sr3_noclass": {
+      "correct": 220,
+      "count": 311,
+      "accuracy": 0.707395498392283
+    }
+  },
+  "checkpoint": "checkpoints/resnet18_landuse.pt",
+  "srcnn_checkpoint": "checkpoints/srcnn_best.pt",
+  "sr3_predictions": "results/step6/sr3_predictions",
+  "sr3_noclass_predictions": "results/step6/sr3_noclass_predictions",
+  "sr3_sampling_steps": 50,
+  "sr3_seed": 612,
+  "sr3_noclass_sampling_steps": 50,
+  "sr3_noclass_seed": 612,
+  "train_device": "Windows-11-10.0.26300-SP0, CPU"
+}
