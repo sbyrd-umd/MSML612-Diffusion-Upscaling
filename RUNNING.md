@@ -12,7 +12,7 @@ Run the commands below from `dataset/`. Imports are local (`from srcnn import ..
 
 `ucmerced/` and `checkpoints/` are gitignored. `prepare_ucmerced.py` downloads the images into `ucmerced/`, and training writes the `.pt` files under `checkpoints/`. The split, the metric files, the plots, and `results/step6/phase1.md` are already in the repo, so you can read the Phase 1 numbers without retraining. Sampling again needs a copy of the weights, because those files are gitignored.
 
-The week-by-week schedule is [README.md](README.md), and the results table is [dataset/results/step6/phase1.md](dataset/results/step6/phase1.md). Step 7, the WorldStrat fine-tune, is still open, and `dataset/` has no script for it.
+The week-by-week schedule is [docs/schedule.md](docs/schedule.md), and the results table is [dataset/results/step6/phase1.md](dataset/results/step6/phase1.md). Step 7, the WorldStrat fine-tune, is still open, and `dataset/` has no script for it.
 
 Notes on the scripts:
 
